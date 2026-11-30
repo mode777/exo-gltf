@@ -69,9 +69,17 @@ redistribution. The real-asset test is gated behind
 
 ## Deployment
 
-- GitHub Pages workflow: pending push.
-- Deployed manifest/runtime asset checks: pending.
-- Deployed e2e (`EXO_EXPECT_DEPLOYED=1`): pending.
+- GitHub Pages workflow: success on run `46372767044` for commit `7435e1f`
+  (build, local e2e, deploy and deployed e2e all passed).
+- Deployed manifest: `https://mode777.github.io/exo-gltf/exo-manifest.json`
+  returns 200 with `application/json` and CORS; version `0.2.0`; permissions
+  remain `workspace:read`, `workspace:write`, `events:subscribe`.
+- Deployed runtime assets: `tenon-sandbox.html`,
+  `tenon-runtime/three-0.180.0/three.module.min.js`,
+  `three.core.min.js` and `addons/exporters/GLTFExporter.js` all return 200
+  with JavaScript/HTML content types and CORS.
+- Deployed e2e (`EXO_EXPECT_DEPLOYED=1` with the Pages manifest): passed in
+  the same workflow run.
 
 ## Notes
 

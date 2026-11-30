@@ -17,7 +17,7 @@
 - [x] 3.1 Build the generator catalog from the document and add the Generators explorer group, node markers, parameter counts and generator-aware focus; verify explorer-model and app tests cover one, several, malformed and absent generators.
 - [x] 3.2 Add the full-height generator panel with schema-ordered controls, presets, reset/discard, status, provenance/licence/source disclosure and the first-run consent dialog; verify jsdom tests cover rendering, editing, preset merging, invalid values and disclosure.
 - [x] 3.3 Add the stage pill and panel/back navigation, including selecting a generator from the tree and returning to it; verify app tests cover opening, closing and restoring the tree.
-- [ ] 3.4 Extend the theme styles for the panel, controls, statuses and high-contrast/light themes; verify the panel is readable in all three themes and no layout regression occurs in the existing sidebar.
+- [x] 3.4 Extend the theme styles for the panel, controls, statuses and high-contrast/light themes; verify the panel is readable in all three themes and no layout regression occurs in the existing sidebar.
 
 ## 4. Sandbox, runtime and output validation
 
@@ -39,12 +39,12 @@
 - [x] 6.2 Add and run the synthetic e2e fixture: open a TENON GLB, open the panel, change a value with Live on, confirm the preview status, try an invalid value and a hash mismatch, and confirm Save returns the baseline; verify the Playwright test passes.
 - [x] 6.3 Manually verify against a locally wrapped real Polyfork TENON GLB (not committed): consent, fetch/hash, change faction/roof pitch/colour, preview updates, no document dirty, relink survives; verify no generator source was added to the repo.
 - [x] 6.4 Update `docs/roadmap.md`, `AGENTS.md`, the manifest/package version to `0.2.0` and any README notes; verify docs describe the preview-only scope and the follow-up Apply change.
-- [ ] 6.5 Run the deployed-shell checklist: manifest and runtime assets return 200 with CORS, the plugin mounts, consent is unchanged, and the sandbox works against the deployed shell; verify the e2e suite passes with `EXO_EXPECT_DEPLOYED=1`.
+- [x] 6.5 Run the deployed-shell checklist: manifest and runtime assets return 200 with CORS, the plugin mounts, consent is unchanged, and the sandbox works against the deployed shell; verify the e2e suite passes with `EXO_EXPECT_DEPLOYED=1`.
 
 ## 7. Deploy
 
-- [ ] 7.1 Commit the change with concise imperative messages and push to `main`; verify the GitHub Pages workflow completes successfully.
-- [ ] 7.2 Verify the deployed manifest and runtime assets are served with the expected content types and CORS, and run the deployed e2e coverage once propagation completes.
+- [x] 7.1 Commit the change with concise imperative messages and push to `main`; verify the GitHub Pages workflow completes successfully.
+- [x] 7.2 Verify the deployed manifest and runtime assets are served with the expected content types and CORS, and run the deployed e2e coverage once propagation completes.
 
 ## Workflow follow-up
 
