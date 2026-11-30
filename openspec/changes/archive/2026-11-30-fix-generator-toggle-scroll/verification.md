@@ -29,4 +29,8 @@ pinned to `top: 0; left: 0; margin: 0`. Focus scrolling is confined to
 
 ## Deployment
 
-- Pending commit/push and Pages verification.
+- GitHub Pages workflow: success on run `46392670418` for commit `25e8796`
+  (build, local e2e, deploy and deployed e2e all passed).
+- Deployed manifest: `0.2.2`.
+- The stacker toggle regression passed against the deployed plugin
+  (27.6 s): the panel stayed at `y >= 0` after the `loadGuard` toggle.

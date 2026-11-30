@@ -8,9 +8,9 @@
 ## 2. Release
 
 - [x] 2.1 Bump the plugin to `0.2.2`, update the change log, and verify the unit suite, typecheck and build.
-- [ ] 2.2 Run the full e2e suite, commit and push; verify the Pages workflow succeeds.
-- [ ] 2.3 Verify the deployed manifest is `0.2.2` and the deployed e2e job passes.
-- [ ] 2.4 Archive the change.
+- [x] 2.2 Run the full e2e suite, commit and push; verify the Pages workflow succeeds.
+- [x] 2.3 Verify the deployed manifest is `0.2.2` and the deployed e2e job passes.
+- [x] 2.4 Archive the change.
 
 ## Workflow follow-up
 
