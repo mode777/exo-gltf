@@ -1,11 +1,11 @@
 import { readFileSync } from 'node:fs'
 import { extname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 
 /**
- * Focused sandbox spike: serves the static TENON sandbox page and its pinned
- * runtime from `plugin/public`, runs the synthetic generator through an
+ * Focused sandbox tests: serves the static TENON sandbox page and its pinned
+ * runtime from `plugin/public`, runs generator sources through an
  * opaque-origin iframe, and checks that a GLB comes back over the private port.
  */
 
@@ -16,13 +16,33 @@ const generatorSource = readFileSync(
   'utf8',
 )
 
+const convexSource = `import * as THREE from 'three'
+import { ConvexGeometry } from 'three/addons/geometries/ConvexGeometry.js'
+
+export function createAsset() {
+  const points = [
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(1, 0, 0),
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(0, 0, 1),
+    new THREE.Vector3(1, 1, 1),
+  ]
+  const mesh = new THREE.Mesh(
+    new ConvexGeometry(points),
+    new THREE.MeshBasicMaterial({ color: '#6d6660' }),
+  )
+  mesh.name = 'convex-hull'
+  return mesh
+}
+`
+
 const MIME: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
   '.mjs': 'text/javascript; charset=utf-8',
 }
 
-test('sandbox runs a generator and returns a GLB', async ({ page }) => {
+async function installRoutes(page: Page): Promise<void> {
   await page.route('https://tenon.test/**', async (route) => {
     const url = new URL(route.request().url())
     const path = decodeURIComponent(url.pathname).replace(/^\/+/, '')
@@ -42,7 +62,20 @@ test('sandbox runs a generator and returns a GLB', async ({ page }) => {
       await route.fulfill({ status: 404, body: 'not found' })
     }
   })
+}
 
+interface SandboxResult {
+  ok: boolean
+  bytes: number
+  magic: string
+  error: unknown
+}
+
+async function runSandbox(
+  page: Page,
+  source: string,
+  values: Array<[string, string | number | boolean]>,
+): Promise<SandboxResult> {
   const html = `<!doctype html>
 <html><body>
 <script>
@@ -61,9 +94,9 @@ window.__TENON_TEST__ = new Promise((resolve) => {
         channel.port1.postMessage({
           type: 'run',
           token: 'test-run',
-          source: ${JSON.stringify(generatorSource)},
+          source: ${JSON.stringify(source)},
           entry: 'createAsset',
-          values: [['size', 1], ['shape', 'box'], ['color', '#6d6660'], ['wireframe', false]],
+          values: ${JSON.stringify(values)},
         })
       }
       if (data.type === 'result') {
@@ -83,7 +116,26 @@ window.__TENON_TEST__ = new Promise((resolve) => {
 </body></html>`
 
   await page.setContent(html)
-  const result = await page.evaluate(() => (window as unknown as { __TENON_TEST__: Promise<unknown> }).__TENON_TEST__)
+  return page.evaluate(
+    () => (window as unknown as { __TENON_TEST__: Promise<SandboxResult> }).__TENON_TEST__,
+  )
+}
+
+test('sandbox runs a generator and returns a GLB', async ({ page }) => {
+  await installRoutes(page)
+  const result = await runSandbox(page, generatorSource, [
+    ['size', 1],
+    ['shape', 'box'],
+    ['color', '#6d6660'],
+    ['wireframe', false],
+  ])
   expect(result).toMatchObject({ ok: true, magic: 'glTF' })
-  expect((result as { bytes: number }).bytes).toBeGreaterThan(100)
+  expect(result.bytes).toBeGreaterThan(100)
+})
+
+test('sandbox resolves the vendored ConvexGeometry addon', async ({ page }) => {
+  await installRoutes(page)
+  const result = await runSandbox(page, convexSource, [])
+  expect(result).toMatchObject({ ok: true, magic: 'glTF' })
+  expect(result.bytes).toBeGreaterThan(100)
 })

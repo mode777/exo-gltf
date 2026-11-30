@@ -14,6 +14,10 @@ const expected: Record<string, string> = {
     'e7c29444454eb321b39e4c8b3062944f4fd5299a0e7483e9cb8c0594cdec829f',
   'addons/utils/BufferGeometryUtils.js':
     'fda7e946b8e0b5ab39b779206589e7a1079a22eb24efb89d7223e03fdfb1f751',
+  'addons/geometries/ConvexGeometry.js':
+    'f52f4c5f0cc42eaef25d7330e912693ae1d7a9b0df0a599cd35f5854e9ecb34e',
+  'addons/math/ConvexHull.js':
+    'd5e2e44cf567ba9df37f21c7d2c47336d20f5984ccbe50d063ad50407b32d967',
 }
 
 describe('vendored TENON runtime', () => {

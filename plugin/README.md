@@ -42,9 +42,10 @@ and exposes a full-height parameter panel. The first preview requires
 explicit consent; the host then fetches or reads the source, verifies the
 declared SHA-256 and runs it only in a fresh opaque-origin iframe. The
 sandbox uses the vendored three.js `0.180.0` runtime under
-`public/tenon-runtime/`, has a network-denying CSP and returns a validated
-GLB. The viewport swaps only the wrapper's children; the document and its
-saved values are unchanged. Apply/save is a follow-up change.
+`public/tenon-runtime/` (including `BufferGeometryUtils` and the
+`ConvexGeometry`/`ConvexHull` pair), has a network-denying CSP and returns a
+validated GLB. The viewport swaps only the wrapper's children; the document
+and its saved values are unchanged. Apply/save is a follow-up change.
 
 The sandbox and runtime are static assets under `public/`; no manifest
 permission or consent surface changes. `npm test --workspace plugin` covers

@@ -31,6 +31,7 @@ const LIMITS = {
 const ALLOWED_SPECIFIERS = new Set([
   'three',
   'three/addons/exporters/GLTFExporter.js',
+  'three/addons/geometries/ConvexGeometry.js',
   'three/addons/utils/BufferGeometryUtils.js',
 ])
 

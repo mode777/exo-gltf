@@ -248,3 +248,22 @@ test('real Polyfork generator fetches, verifies and previews live', async ({ pag
   expect(after).toBe(before)
   await expect(page.locator('.tab-close.is-dirty')).toHaveCount(0)
 })
+
+
+const stackerFixture = process.env.EXO_TENON_STACKER_FIXTURE
+
+test('real stacker generator runs', async ({ page }) => {
+  test.skip(!stackerFixture, 'Set EXO_TENON_STACKER_FIXTURE to a workspace TENON GLB path.')
+  const fixture = stackerFixture!
+  await bootstrap(page, [fixture])
+  const frame = await openGeneratorPanel(page, fixture)
+  await expect(frame.locator('.generator-title')).toHaveText('Electric Pallet Stacker')
+  await frame.getByRole('button', { name: 'Preview', exact: true }).click()
+  const dialog = frame.locator('[role="dialog"]')
+  await expect(dialog).toContainText('will be fetched from https://polyfork.dev')
+  await dialog.getByRole('button', { name: 'Run generator' }).click()
+  await expect(frame.locator('.generator-status')).toHaveText('Preview updated', {
+    timeout: 120_000,
+  })
+  await expect(frame.locator('.notice-error')).toHaveCount(0)
+})

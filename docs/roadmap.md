@@ -125,7 +125,9 @@ realm or changing the opened file.
 
 **Status.** Delivered and verified on 2026-11-30; archived as
 `2026-11-30-m4-tenon-generator` and synced into the main specs. D-15 to
-D-19 record the decisions. Apply/save is a separate follow-up change.
+D-19 record the decisions. Apply/save is a separate follow-up change. Patch
+`0.2.1` adds the pinned `ConvexGeometry`/`ConvexHull` addon pair so valid
+Polyfork assets using convex hulls run against the local runtime.
 
 Scope:
 

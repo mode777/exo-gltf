@@ -277,8 +277,11 @@ explicit.
 
 **Status.** Agreed 2026-11-30. Measured production build: editor 954.12 kB
 minified / 259.22 kB gzip (M3: 911.28 kB / 246.44 kB; +42.84 kB /
-+12.78 kB); the vendored runtime is about 860 KB and the sandbox runner
-7.9 KB, both static assets. No new npm dependency in this change.
++12.78 kB); the vendored runtime is about 895 KB and the sandbox runner
+7.9 KB, both static assets. No new npm dependency in this change. A
+follow-up patch (0.2.1) adds the pinned `ConvexGeometry.js` and
+`ConvexHull.js` addons (35 KB) so valid Polyfork assets that use convex
+hulls run against the local runtime.
 
 ### D-18 Generator panel — full-height sidebar, live after consent
 
@@ -330,6 +333,11 @@ the existing relink/save behavior.
 
 ## Change log
 
+- 2026-11-30 (2) TENON addon patch (0.2.1): vendored the pinned
+  `ConvexGeometry.js` and `ConvexHull.js` from three.js 0.180.0, extended
+  the sandbox allowlist, added runtime/sandbox coverage and fixed a valid
+  Polyfork asset that imports `ConvexGeometry`. No spec-level behavior
+  changed; the local-runtime policy (D-17) is unchanged.
 - 2026-11-30 M4 TENON_generator preview support: raw-payload document
   extension, discovery and full-height parameter panel, isolated iframe with
   a pinned three.js 0.180.0 runtime, hash-verified source acquisition, and
