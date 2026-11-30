@@ -28,4 +28,13 @@ Date: 2026-11-30. Change: `fix-tenon-convex-geometry` (implementation-only,
 
 ## Deployment
 
-- Pending commit/push and Pages verification.
+- GitHub Pages workflow: success on run `46385937436` for commit `2a4a891`
+  (build, local e2e, deploy and deployed e2e all passed).
+- Deployed manifest: `0.2.1`; permissions unchanged.
+- `tenon-runtime/three-0.180.0/addons/geometries/ConvexGeometry.js` and
+  `addons/math/ConvexHull.js` return 200 with JavaScript content types and
+  CORS.
+- The real Electric Pallet Stacker asset passed against the deployed plugin
+  (`EXO_MANIFEST_URL` + gated fixture, 28.9 s): source fetched and
+  hash-verified, `ConvexGeometry` resolved from the deployed local runtime,
+  GLB previewed.

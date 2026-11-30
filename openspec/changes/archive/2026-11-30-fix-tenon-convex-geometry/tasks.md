@@ -10,9 +10,9 @@
 ## 2. Release
 
 - [x] 2.1 Bump the plugin to `0.2.1`, update D-17 and the runtime/plugin docs; verify `npm test --workspace plugin`, typecheck and build pass.
-- [ ] 2.2 Run the full e2e suite on the verification server, commit and push; verify the Pages workflow succeeds.
-- [ ] 2.3 Verify the deployed manifest is `0.2.1` and the two addon assets return 200 with CORS; verify the deployed e2e job passes.
-- [ ] 2.4 Archive the change after deployment.
+- [x] 2.2 Run the full e2e suite on the verification server, commit and push; verify the Pages workflow succeeds.
+- [x] 2.3 Verify the deployed manifest is `0.2.1` and the two addon assets return 200 with CORS; verify the deployed e2e job passes.
+- [x] 2.4 Archive the change after deployment.
 
 ## Workflow follow-up
 
