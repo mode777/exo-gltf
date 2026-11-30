@@ -159,6 +159,15 @@ test('TENON generator panel previews live, validates and leaves the file untouch
     timeout: 60_000,
   })
 
+  // A boolean parameter toggle keeps the panel mounted and rebuilds live.
+  await frame.locator('[data-param-key="wireframe"] .generator-switch').click()
+  await expect(frame.locator('.generator-panel')).toBeVisible()
+  const togglePanelBox = await frame.locator('.generator-panel').boundingBox()
+  expect(togglePanelBox?.y ?? -1).toBeGreaterThanOrEqual(0)
+  await expect(frame.locator('.generator-status')).toHaveText('Preview updated', {
+    timeout: 60_000,
+  })
+
   // Preview state is viewport-only: Save still writes the baseline bytes.
   const before = await page.evaluate((path) => window.__EXO_E2E__.hash(path), `/${fixture}`)
   await page.locator('.tab-title').first().click()
@@ -266,4 +275,20 @@ test('real stacker generator runs', async ({ page }) => {
     timeout: 120_000,
   })
   await expect(frame.locator('.notice-error')).toHaveCount(0)
+})
+
+
+test('stacker parameter toggle keeps the panel in view', async ({ page }) => {
+  test.skip(!stackerFixture, 'Set EXO_TENON_STACKER_FIXTURE to a workspace TENON GLB path.')
+  const fixture = stackerFixture!
+  await bootstrap(page, [fixture])
+  const frame = await openGeneratorPanel(page, fixture)
+
+  // The first parameter change opens the consent dialog. The hidden checkbox
+  // must not scroll the whole iframe document out of view.
+  await frame.locator('[data-param-key="loadGuard"] .generator-switch').click()
+  await expect(frame.locator('.generator-consent')).toBeVisible()
+  const box = await frame.locator('.generator-panel').boundingBox()
+  expect(box).not.toBeNull()
+  expect(box!.y).toBeGreaterThanOrEqual(0)
 })

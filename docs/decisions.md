@@ -333,6 +333,11 @@ the existing relink/save behavior.
 
 ## Change log
 
+- 2026-11-30 (3) Generator toggle scroll fix (0.2.2): made the boolean
+  switch the hidden checkbox's positioning context so focusing it scrolls
+  the panel body, not the whole iframe document. The long stacker panel no
+  longer jumps off-screen on a toggle click. No spec-level behavior change.
+
 - 2026-11-30 (2) TENON addon patch (0.2.1): vendored the pinned
   `ConvexGeometry.js` and `ConvexHull.js` from three.js 0.180.0, extended
   the sandbox allowlist, added runtime/sandbox coverage and fixed a valid

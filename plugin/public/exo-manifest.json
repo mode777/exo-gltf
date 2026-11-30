@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.mode777.gltf",
   "name": "glTF Viewer",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "Opens glTF and GLB files in the Exo shell with a 3D preview, a structure explorer, small repairs such as resolving missing references, and a sandboxed TENON_generator parameter preview.",
   "publisher": {
     "name": "Alex Klingenbeck"

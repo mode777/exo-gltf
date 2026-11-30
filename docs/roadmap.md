@@ -127,7 +127,9 @@ realm or changing the opened file.
 `2026-11-30-m4-tenon-generator` and synced into the main specs. D-15 to
 D-19 record the decisions. Apply/save is a separate follow-up change. Patch
 `0.2.1` adds the pinned `ConvexGeometry`/`ConvexHull` addon pair so valid
-Polyfork assets using convex hulls run against the local runtime.
+Polyfork assets using convex hulls run against the local runtime. Patch
+`0.2.2` fixes the boolean toggle focus scroll that could push a long
+parameter panel off-screen.
 
 Scope:
 
