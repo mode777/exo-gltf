@@ -40,13 +40,14 @@ The first iteration's technical decisions are settled and recorded in
 [`docs/decisions.md`](docs/decisions.md) — treat that register as
 authoritative for stack, architecture, layout, tooling and hosting. The
 milestone plan lives in [`docs/roadmap.md`](docs/roadmap.md); work is
-managed as OpenSpec changes under `openspec/changes/`. M1–M3 are archived
-and delivered. M4 (`m4-tenon-generator`) adds `TENON_generator` round-trip,
-the full-height parameter panel and a sandboxed, hash-verified preview
-rebuild; it is preview-only and deliberately does not write parameter
-changes to the file. D-15 to D-19 record the staged scope, the raw-payload
-extension, the isolated three.js `0.180.0` runtime, the panel UX and the
-preview-only boundary. Apply/save is the follow-up change.
+managed as OpenSpec changes under `openspec/changes/`. M1–M4 are archived
+and delivered. M4 (`2026-11-30-m4-tenon-generator`) adds
+`TENON_generator` round-trip, the full-height parameter panel and a
+sandboxed, hash-verified preview rebuild; it is preview-only and
+deliberately does not write parameter changes to the file. D-15 to D-19
+record the staged scope, the raw-payload extension, the isolated three.js
+`0.180.0` runtime, the panel UX and the preview-only boundary. Apply/save
+is the follow-up change.
 
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting

@@ -335,7 +335,8 @@ the existing relink/save behavior.
   a pinned three.js 0.180.0 runtime, hash-verified source acquisition, and
   transient preview rebuilds. D-15 to D-19 record the staged scope, the
   round-trip extension, the sandbox/runtime policy, the panel UX and the
-  preview-only boundary. Apply/save remains a follow-up.
+  preview-only boundary. Apply/save remains a follow-up. Archived as
+  `2026-11-30-m4-tenon-generator`; specs synced.
 - 2026-11-19 (2) First iteration complete: M2 structure explorer and M3
   reference tweaks archived on 2026-11-19. Main specs now cover
   `gltf-preview`, `gltf-structure-explorer` and `gltf-reference-tweaks`.

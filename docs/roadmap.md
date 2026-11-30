@@ -123,9 +123,9 @@ first-class: preserve the recipe, expose its parameters, and let users try
 new values in the viewport without executing untrusted source in the editor
 realm or changing the opened file.
 
-**Status.** Delivered and verified on 2026-11-30. The OpenSpec change is
-`m4-tenon-generator`; D-15 to D-19 record the decisions. Apply/save is a
-separate follow-up change.
+**Status.** Delivered and verified on 2026-11-30; archived as
+`2026-11-30-m4-tenon-generator` and synced into the main specs. D-15 to
+D-19 record the decisions. Apply/save is a separate follow-up change.
 
 Scope:
 
