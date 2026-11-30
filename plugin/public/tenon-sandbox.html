@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'self' 'nonce-tenon' blob:; img-src blob: data:; style-src 'none'; connect-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>TENON generator sandbox</title>
+    <script type="importmap" nonce="tenon">
+      {
+        "imports": {
+          "three": "./tenon-runtime/three-0.180.0/three.module.min.js",
+          "three/addons/": "./tenon-runtime/three-0.180.0/addons/"
+        }
+      }
+    </script>
+  </head>
+  <body>
+    <script type="module" src="./tenon-sandbox.js" nonce="tenon"></script>
+  </body>
+</html>

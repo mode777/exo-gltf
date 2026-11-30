@@ -4,6 +4,9 @@ import { signal } from '@preact/signals'
 import { render } from 'preact'
 import { useState } from 'preact/hooks'
 import type { ExplorerEntry, ExplorerGroup, ExplorerModel } from './explorer-model'
+import { GeneratorPanel } from './generator-panel'
+import { generator, generatorActions, generatorCatalog } from './generator-ui'
+import { generatorForNode } from './generators'
 import { appendNotice, removeNotice, type Notice } from './notices'
 import type { RepairItem, RepairModel } from './repair-model'
 
@@ -110,6 +113,10 @@ export function setExplorer(model: ExplorerModel | null): void {
 
 export function selectEntry(entry: ExplorerEntry | null): void {
   selection.value = entry
+  if (entry?.kind === 'generator' && entry.nodeIndex !== undefined) {
+    const instance = generatorForNode(generatorCatalog.value, entry.nodeIndex)
+    if (instance) generatorActions.current?.open(instance)
+  }
 }
 
 export function toggleGroup(id: string): void {
@@ -125,6 +132,8 @@ export function mountApp(root: HTMLElement): void {
 
 function App() {
   const state = ui.value
+  const generatorState = generator.value
+  const generators = generatorCatalog.value
   return (
     <div class="app" data-phase={state.phase}>
       <div class="main">
@@ -135,6 +144,20 @@ function App() {
               viewportHost.value = element as HTMLElement | null
             }}
           />
+          {generators.length > 0 && generatorState === null ? (
+            <button
+              type="button"
+              class="generator-pill"
+              onClick={() => {
+                const first = generators[0]
+                if (first) generatorActions.current?.open(first)
+              }}
+            >
+              <span class="generator-pill-dot" aria-hidden="true" />
+              Parametric asset
+              {generators.length > 1 ? ` · ${generators.length}` : ''}
+            </button>
+          ) : null}
           <div class="notices" role="status">
             {state.notices.map((notice) => (
               <article key={notice.id} class={`notice notice-${notice.level}`}>
@@ -154,10 +177,16 @@ function App() {
             ))}
           </div>
         </div>
-        <aside class="sidebar">
-          <Repairs />
-          <Explorer />
-          <Inspector />
+        <aside class={`sidebar${generatorState ? ' is-generator' : ''}`}>
+          {generatorState ? (
+            <GeneratorPanel />
+          ) : (
+            <>
+              <Repairs />
+              <Explorer />
+              <Inspector />
+            </>
+          )}
         </aside>
       </div>
       <footer class="hint">Drag to orbit · Scroll to zoom · Right-drag to pan</footer>
@@ -339,6 +368,7 @@ function TreeEntry({ entry }: { entry: ExplorerEntry }) {
       >
         <span class="tree-name">{entry.label}</span>
         <span class="tree-detail">{entry.detail}</span>
+        {entry.generator ? <span class="badge badge-generator">generator</span> : null}
         {entry.status === 'missing' ? <span class="badge badge-missing">missing</span> : null}
       </button>
     </li>
@@ -360,6 +390,13 @@ function Inspector() {
   const entry = selection.value
   const repairItem = entry === null ? null : repairItemFor(entry)
   const pending = repairPending.value !== null
+  const generatorInstance =
+    entry === null
+      ? null
+      : generatorForNode(
+          generatorCatalog.value,
+          entry.kind === 'node' ? entry.index : (entry.nodeIndex ?? -1),
+        )
   return (
     <section class="inspector" aria-labelledby="inspector-heading" aria-label="Inspector">
       <h2 id="inspector-heading">Inspector</h2>
@@ -391,6 +428,17 @@ function Inspector() {
             <p class={`status status-${entry.status}`}>
               {entry.status === 'missing' ? 'Missing' : 'Resolved'}
             </p>
+          ) : null}
+          {generatorInstance ? (
+            <div class="inspector-actions">
+              <button
+                type="button"
+                data-action="open-generator"
+                onClick={() => generatorActions.current?.open(generatorInstance)}
+              >
+                Tweak parameters
+              </button>
+            </div>
           ) : null}
           {repairItem !== null && documentEditable.value ? (
             <div class="inspector-actions" data-repair-uri={repairItem.originalUri}>

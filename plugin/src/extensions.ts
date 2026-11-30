@@ -11,6 +11,7 @@
 
 import { Document, type Extension } from '@gltf-transform/core'
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions'
+import { TenonGeneratorExtension } from './tenon-extension'
 
 type ExtensionClass = typeof Extension
 type ConstructibleExtension = new (document: Document) => Extension
@@ -36,15 +37,24 @@ function describeExtensions(): ExtensionEntry[] {
 
 const extensions = describeExtensions()
 
+/** Extensions the plugin implements itself, outside `ALL_EXTENSIONS`. */
+const CUSTOM_EXTENSION_CLASSES: ExtensionClass[] = [TenonGeneratorExtension]
+
 /** Extensions that parse and serialize without an external codec module. */
-export const SUPPORTED_EXTENSION_CLASSES: ExtensionClass[] = extensions
-  .filter((entry) => entry.readDependencies.length === 0)
-  .map((entry) => entry.extensionClass)
+export const SUPPORTED_EXTENSION_CLASSES: ExtensionClass[] = [
+  ...extensions
+    .filter((entry) => entry.readDependencies.length === 0)
+    .map((entry) => entry.extensionClass),
+  ...CUSTOM_EXTENSION_CLASSES,
+]
 
 /** Names of the extensions registered on the workspace IO adapter. */
-export const SUPPORTED_EXTENSION_NAMES: ReadonlySet<string> = new Set(
-  extensions.filter((entry) => entry.readDependencies.length === 0).map((entry) => entry.name),
-)
+export const SUPPORTED_EXTENSION_NAMES: ReadonlySet<string> = new Set([
+  ...extensions
+    .filter((entry) => entry.readDependencies.length === 0)
+    .map((entry) => entry.name),
+  ...CUSTOM_EXTENSION_CLASSES.map((extensionClass) => extensionClass.EXTENSION_NAME),
+])
 
 export interface ExtensionDeclarations {
   extensionsUsed?: unknown

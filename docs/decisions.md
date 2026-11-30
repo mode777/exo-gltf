@@ -72,7 +72,9 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed.
+is MIT-licensed. The version is `0.2.0` from M4 (2026-11-30); the id, name
+and publisher are unchanged, and the permission set is still
+`workspace:read`, `workspace:write` and `events:subscribe`.
 
 ### D-04 3D engine — three.js (WebGL2)
 
@@ -224,6 +226,93 @@ plugin today).
 **Status.** Agreed. Priority 0 is a default — revisit if another plugin
 claims the same glob.
 
+### D-15 TENON_generator support — staged, preview first
+
+**Decision.** Support the draft `TENON_generator` node extension in two
+changes. M4 delivers round-trip, discovery, the parameter panel and a
+sandboxed preview rebuild; parameter edits never mutate the document. A
+follow-up change adds Apply/save, which must atomically update
+`parameters.values` and the baked subtree.
+
+**Rationale.** The extension's executable-source and write-conformance
+rules are the riskiest part. A preview-only slice delivers the visible
+tweaking workflow without risking a non-conformant save, and the follow-up
+can reuse the same last-successful-preview record.
+
+**Status.** Agreed 2026-11-30.
+
+### D-16 TENON_generator round-trip — raw-payload document extension
+
+**Decision.** Register a custom `@gltf-transform` extension whose node
+property stores a deep clone of the raw v1 payload. `read()` attaches it
+from `nodes[i].extensions.TENON_generator`; `write()` writes it back;
+`extensionsUsed` is added by the library. The extension is always optional:
+a file declaring it required is warned about and written used-only. Unknown
+optional fields and malformed payloads are preserved verbatim.
+
+**Rationale.** A typed property graph would drop unknown fields and make
+malformed payloads unround-trippable. Raw storage keeps the file faithful
+and lets the panel validate independently. Verified locally that
+read/write and a document clone preserve a nested payload.
+
+**Status.** Agreed 2026-11-30.
+
+### D-17 Generator execution — isolated iframe with a pinned local runtime
+
+**Decision.** Generator source is fetched or read by the host, limited to
+2 MB, strict UTF-8, and SHA-256-verified before execution. Execution happens
+only in a fresh hidden iframe with `sandbox="allow-scripts"` (opaque
+origin), a strict CSP denying network, and a private `MessageChannel`. The
+sandbox uses a vendored three.js `0.180.0` runtime
+(`three.module.min.js`, `three.core.min.js`, `GLTFExporter`, `BufferGeometryUtils`, about
+820 KB) and an import map; unsupported bare specifiers fail closed. Output
+is a GLB validated for size, structure, external URIs and supported
+extensions. The editor realm never executes generator source.
+
+**Rationale.** The editor has workspace read/write; same-realm execution
+would expose the workspace to a malicious GLB. The extension spec requires
+an isolated profile for untrusted source. A local runtime avoids fetching
+the payload's import URLs and keeps the hash/runtime trust anchors
+explicit.
+
+**Status.** Agreed 2026-11-30. Measured production build: editor 954.12 kB
+minified / 259.22 kB gzip (M3: 911.28 kB / 246.44 kB; +42.84 kB /
++12.78 kB); the vendored runtime is about 860 KB and the sandbox runner
+7.9 KB, both static assets. No new npm dependency in this change.
+
+### D-18 Generator panel — full-height sidebar, live after consent
+
+**Decision.** Selecting a generator replaces the sidebar with a full-height
+panel and a Back to structure action. The first preview requires explicit
+consent showing source kind/origin, hash, runtime, licence and provenance.
+After consent, valid parameter changes rebuild the preview with a 300 ms
+debounce; a Live toggle disables automatic rebuilds. Controls are
+schema-driven; presets merge partially; reset-to-default and
+discard-changes are separate. A stage pill opens the panel.
+
+**Rationale.** Fourteen or more controls with descriptions need more room
+than the 330 px inspector, and the stage pill makes the feature
+discoverable. Live feedback after one consent keeps the interaction fluid
+without executing on file open.
+
+**Status.** Agreed 2026-11-30.
+
+### D-19 Generator preview — viewport-only, never document state
+
+**Decision.** Preview replacement is transient: it swaps only the wrapper
+node's three.js children, keeps the baked children until the new output is
+validated, and restores them on discard or reload. Parameter edits and
+preview rebuilds never mark the document dirty or change the saved
+baseline. The panel states that changes are preview-only; Apply/save is the
+follow-up change.
+
+**Rationale.** The extension requires the baked subtree to match
+`parameters.values`; writing values without rebuilding would be
+non-conformant. Keeping previews out of the document model also preserves
+the existing relink/save behavior.
+
+**Status.** Agreed 2026-11-30.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -233,9 +322,20 @@ claims the same glob.
   for the document model in M3; affected documents stay read-only. A
   later milestone can add the codec modules without changing the relink
   UX.
+- **TENON Apply/save** — deferred to a follow-up change. It will need
+  `@gltf-transform/functions` (`cloneDocument`, `mergeDocuments`, `prune`,
+  `unpartition`), `.gltf` data-URI embedding for generated buffers/images,
+  and dirty/save/relink integration. M4 deliberately does not add that
+  dependency.
 
 ## Change log
 
+- 2026-11-30 M4 TENON_generator preview support: raw-payload document
+  extension, discovery and full-height parameter panel, isolated iframe with
+  a pinned three.js 0.180.0 runtime, hash-verified source acquisition, and
+  transient preview rebuilds. D-15 to D-19 record the staged scope, the
+  round-trip extension, the sandbox/runtime policy, the panel UX and the
+  preview-only boundary. Apply/save remains a follow-up.
 - 2026-11-19 (2) First iteration complete: M2 structure explorer and M3
   reference tweaks archived on 2026-11-19. Main specs now cover
   `gltf-preview`, `gltf-structure-explorer` and `gltf-reference-tweaks`.

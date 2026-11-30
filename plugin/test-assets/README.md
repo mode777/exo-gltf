@@ -16,6 +16,7 @@ contents into a workspace folder and open the `.gltf`/`.glb` file there.
 | `chronograph-watch/` | `.gltf` with external buffer and seven KTX2/Basis textures — KTX2 transcoder path | [ChronographWatch, glTF-KTX-BasisU](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/ChronographWatch) | CC-BY-4.0 |
 | `missing-buffer/` | Valid JSON whose only buffer is missing — fatal missing-buffer path | Hand-written fixture | MIT (this repo) |
 | `relink/` | Missing external `.bin` and texture with replacement files at other paths, including a name with spaces/`#` — M3 relink flow | Derived from BoxTextured | CC-BY-4.0 (texture contains the Cesium logo, see upstream notices) |
+| `tenon/` | Valid, malformed and bad-hash `TENON_generator` wrappers with an inline synthetic generator | `plugin/scripts/build-tenon-fixtures.mjs` | MIT (this repo) |
 
 KTX2 verification uses the ChronographWatch fixture; the transcoder assets
 (`basis_transcoder.js`/`.wasm`) are served from the plugin build under

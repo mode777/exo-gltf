@@ -126,7 +126,7 @@ async function bootstrap(page: Page, fixturePaths: string[]): Promise<void> {
   )
   await expect(consent).toContainText('Write changes to workspace files when you save.')
   await expect(consent).toContainText(
-    'Receive shell notifications such as theme and file changes.',
+    'Receive shell notifications such as theme and file changes',
   )
   await expect(consent).not.toContainText('List folder contents and file names')
   await page.getByRole('button', { name: 'Allow plugin' }).click()

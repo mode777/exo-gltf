@@ -22,11 +22,13 @@ import type {
   Skin,
   Texture,
 } from '@gltf-transform/core'
+import type { GeneratorInstance } from './generators'
 import type { ProbeResult } from './resources'
 
 export type ExplorerCollectionId =
   | 'scenes'
   | 'nodes'
+  | 'generators'
   | 'meshes'
   | 'materials'
   | 'textures'
@@ -38,6 +40,7 @@ export type ExplorerCollectionId =
 export type ExplorerEntryKind =
   | 'scene'
   | 'node'
+  | 'generator'
   | 'mesh'
   | 'material'
   | 'texture'
@@ -56,6 +59,10 @@ export interface ExplorerEntry {
   id: string
   kind: ExplorerEntryKind
   index: number
+  /** Node index for generator entries and generator-bearing nodes. */
+  nodeIndex?: number
+  /** True when the node carries a TENON payload. */
+  generator?: boolean
   label: string
   /** Short muted text shown next to the label in the tree. */
   detail: string
@@ -98,7 +105,7 @@ function plural(count: number, singular: string): string {
 function makeGroup<Item>(
   id: ExplorerCollectionId,
   label: string,
-  items: Item[],
+  items: readonly Item[],
   build: (item: Item, index: number) => ExplorerEntry,
   options: { hasMissing?: boolean } = {},
 ): ExplorerGroup {
@@ -135,6 +142,7 @@ function buildNodeEntry(
   meshNames: Map<Mesh, string>,
   skinIndices: Map<Skin, number>,
   skinNames: Map<Skin, string>,
+  generator: GeneratorInstance | undefined,
 ): ExplorerEntry {
   const children = node.listChildren()
   const mesh = node.getMesh()
@@ -168,12 +176,26 @@ function buildNodeEntry(
     })
   }
   if (camera) details.push({ label: 'Camera', value: displayName(camera, 'camera') })
+  if (generator) {
+    details.push({
+      label: 'Generator',
+      value:
+        generator.status === 'valid'
+          ? `${generator.title} (${generator.parameterCount} parameters)`
+          : `${generator.title} (${generator.status})`,
+    })
+  }
   return {
     id: `nodes:${index}`,
     kind: 'node',
     index,
+    ...(generator ? { nodeIndex: index, generator: true } : {}),
     label: displayName(node, `Node ${index}`),
-    detail: mesh ? `mesh: ${meshNames.get(mesh) ?? 'mesh'}` : plural(children.length, 'child'),
+    detail: generator
+      ? `generator${mesh ? ` · mesh: ${meshNames.get(mesh) ?? 'mesh'}` : ''}`
+      : mesh
+        ? `mesh: ${meshNames.get(mesh) ?? 'mesh'}`
+        : plural(children.length, 'child'),
     details,
   }
 }
@@ -308,6 +330,36 @@ function buildSkinEntry(
   }
 }
 
+function buildGeneratorEntry(generator: GeneratorInstance, index: number): ExplorerEntry {
+  const detail =
+    generator.status === 'valid'
+      ? plural(generator.parameterCount, 'parameter')
+      : generator.status === 'unsupported'
+        ? 'unsupported'
+        : 'invalid payload'
+  const details: ExplorerDetail[] = [
+    { label: 'Node', value: `#${generator.nodeIndex} ${generator.nodeName}` },
+    { label: 'Parameters', value: String(generator.parameterCount) },
+    { label: 'Runtime', value: generator.runtime },
+    { label: 'Source', value: generator.sourceKind },
+  ]
+  if (generator.assetId) details.push({ label: 'Asset', value: generator.assetId })
+  if (generator.licenseName) details.push({ label: 'Licence', value: generator.licenseName })
+  if (generator.provenanceUrl) details.push({ label: 'Provenance', value: generator.provenanceUrl })
+  if (generator.issues.length > 0) {
+    details.push({ label: 'Issue', value: generator.issues[0].message })
+  }
+  return {
+    id: `generators:${index}`,
+    kind: 'generator',
+    index,
+    nodeIndex: generator.nodeIndex,
+    label: generator.title,
+    detail,
+    details,
+  }
+}
+
 /** Names from `extensionsUsed`, plus any extension only listed as required. */
 function collectExtensionNames(document: Document): { names: string[]; required: Set<string> } {
   const root = document.getRoot()
@@ -319,18 +371,25 @@ function collectExtensionNames(document: Document): { names: string[]; required:
 }
 
 /**
- * Node entries are the only spatial selection; selecting anything else
+ * Node entries and generator entries are spatial; selecting anything else
  * leaves the camera untouched.
  */
 export function focusNodeIndex(entry: ExplorerEntry | null): number | null {
-  return entry?.kind === 'node' ? entry.index : null
+  if (entry === null) return null
+  if (entry.kind === 'generator') return entry.nodeIndex ?? null
+  return entry.kind === 'node' ? entry.index : null
 }
 
 /**
  * Builds the explorer model: one lazy group per non-empty document
- * collection, the Extensions group, and the synthetic Resources group.
+ * collection, the Generators group, the Extensions group, and the synthetic
+ * Resources group.
  */
-export function buildExplorerModel(document: Document, probes: ProbeResult[]): ExplorerModel {
+export function buildExplorerModel(
+  document: Document,
+  probes: ProbeResult[],
+  generators: readonly GeneratorInstance[] = [],
+): ExplorerModel {
   const root = document.getRoot()
   const scenes = root.listScenes()
   const nodes = root.listNodes()
@@ -361,6 +420,8 @@ export function buildExplorerModel(document: Document, probes: ProbeResult[]): E
     }
   })
 
+  const generatorsByNode = new Map(generators.map((generator) => [generator.node, generator]))
+
   const groups: ExplorerGroup[] = []
 
   if (scenes.length > 0) {
@@ -369,7 +430,23 @@ export function buildExplorerModel(document: Document, probes: ProbeResult[]): E
   if (nodes.length > 0) {
     groups.push(
       makeGroup('nodes', 'Nodes', nodes, (node, index) =>
-        buildNodeEntry(node, index, nodeIndices, meshIndices, meshNames, skinIndices, skinNames),
+        buildNodeEntry(
+          node,
+          index,
+          nodeIndices,
+          meshIndices,
+          meshNames,
+          skinIndices,
+          skinNames,
+          generatorsByNode.get(node),
+        ),
+      ),
+    )
+  }
+  if (generators.length > 0) {
+    groups.push(
+      makeGroup('generators', 'Generators', generators, (generator, index) =>
+        buildGeneratorEntry(generator, index),
       ),
     )
   }

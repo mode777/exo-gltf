@@ -34,6 +34,24 @@ npm run build --workspace plugin   # tsc --noEmit + vite build -> dist/
 The production build targets the GitHub Pages project path `/exo-gltf/`
 (override with `EXO_PLUGIN_BASE_PATH` if the site moves).
 
+## TENON_generator preview
+
+The plugin recognises the draft `TENON_generator` node extension (D-15 to
+D-19). A generator-bearing file opens normally, keeps its payload on save,
+and exposes a full-height parameter panel. The first preview requires
+explicit consent; the host then fetches or reads the source, verifies the
+declared SHA-256 and runs it only in a fresh opaque-origin iframe. The
+sandbox uses the vendored three.js `0.180.0` runtime under
+`public/tenon-runtime/`, has a network-denying CSP and returns a validated
+GLB. The viewport swaps only the wrapper's children; the document and its
+saved values are unchanged. Apply/save is a follow-up change.
+
+The sandbox and runtime are static assets under `public/`; no manifest
+permission or consent surface changes. `npm test --workspace plugin` covers
+the payload, source, sandbox protocol and output validation; the e2e suite
+covers the deployed-shell panel flow and a real Polyfork source when
+`EXO_TENON_REAL_FIXTURE` is set.
+
 ## Deploy
 
 Pushes to `main` run `.github/workflows/deploy.yml`, which publishes

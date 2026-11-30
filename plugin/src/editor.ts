@@ -21,6 +21,17 @@ import { parseDocument } from './document'
 import { buildExplorerModel, focusNodeIndex } from './explorer-model'
 import { GlbParseError, readDocumentJson } from './glb'
 import {
+  initialGeneratorState,
+  generator,
+  setGeneratorActions,
+  setGeneratorCatalog,
+  setGeneratorState,
+  updateGeneratorState,
+  type GeneratorActions,
+  type GeneratorConsent,
+} from './generator-ui'
+import { collectGenerators, type GeneratorInstance } from './generators'
+import {
   noticeForDeletion,
   noticeForExternalChangeWhileDirty,
   noticeForInvalidDocument,
@@ -31,6 +42,7 @@ import {
   noticeForStructureUnavailable,
   noticeForUnsupportedExtensions,
 } from './notices'
+import { disposeObjectResources } from './node-overrides'
 import { buildRepairModel, type RepairItem } from './repair-model'
 import {
   refreshProbes,
@@ -54,6 +66,10 @@ import {
   type DocumentFormat,
   type SaveContent,
 } from './serialization'
+import { applyPreset, buildGeneratorInput, draftFromPayload, resetDraft, validateDraft, type TenonScalar } from './tenon'
+import { inspectTenonGlb, parseTenonPreview } from './tenon-output'
+import { runTenonGenerator } from './tenon-sandbox'
+import { clearTenonSourceCache, loadTenonSource } from './tenon-source'
 import { createViewport, type ThemeName, type Viewport } from './viewport'
 import './styles.css'
 
@@ -101,6 +117,16 @@ async function main(): Promise<void> {
   let applying: Promise<void> | null = null
   let lastSaveContent: SaveContent | null = null
   let lastSaveRelinks: Map<string, string> | null = null
+  let generatorApproved = new Set<string>()
+  let generatorTimer: ReturnType<typeof setTimeout> | null = null
+  let generatorRunning = false
+  let generatorQueued = false
+  let generatorRevision = 0
+  let generatorPreview: {
+    nodeIndex: number
+    values: Record<string, TenonScalar>
+    glb: ArrayBuffer
+  } | null = null
 
   const saveQueue = new SaveQueue(() => serializeCurrent())
 
@@ -123,6 +149,10 @@ async function main(): Promise<void> {
   function reportReadError(error: unknown): void {
     documentModel = null
     unsupported = []
+    invalidateGenerator()
+    clearGeneratorPreview(true)
+    setGeneratorState(null)
+    setGeneratorCatalog([])
     setDocumentCapabilities(false, [])
     setRepair(null)
     setExplorer(null)
@@ -160,6 +190,320 @@ async function main(): Promise<void> {
     })
     viewport.setTheme(initialTheme)
     return viewport
+  }
+
+  function generatorApprovalKey(instance: GeneratorInstance): string | null {
+    const sha256 = instance.payload?.generator?.sha256
+    return typeof sha256 === 'string' ? `${instance.nodeIndex}:${sha256}` : null
+  }
+
+  function generatorConsent(instance: GeneratorInstance): GeneratorConsent | null {
+    const definition = instance.payload?.generator
+    if (!definition) return null
+    const inline = typeof definition.source === 'string'
+    let origin = 'inline'
+    if (!inline) {
+      try {
+        origin = new URL(definition.url ?? '').origin
+      } catch {
+        return null
+      }
+    }
+    const sourceSize = inline
+      ? new TextEncoder().encode(definition.source ?? '').byteLength
+      : undefined
+    return {
+      kind: inline ? 'inline' : 'url',
+      origin,
+      expectedSha256: definition.sha256,
+      runtime: instance.runtime,
+      ...(instance.licenseName ? { licenseName: instance.licenseName } : {}),
+      ...(instance.payload?.provenance?.title
+        ? { provenanceTitle: instance.payload.provenance.title }
+        : {}),
+      ...(instance.provenanceUrl ? { provenanceUrl: instance.provenanceUrl } : {}),
+      ...(sourceSize !== undefined ? { sourceSize } : {}),
+    }
+  }
+
+  function clearGeneratorTimer(): void {
+    if (generatorTimer !== null) {
+      clearTimeout(generatorTimer)
+      generatorTimer = null
+    }
+  }
+
+  function invalidateGenerator(): void {
+    generatorRevision += 1
+    clearGeneratorTimer()
+    generatorQueued = false
+  }
+
+  function clearGeneratorPreview(restore: boolean): void {
+    if (restore && generatorPreview && viewport) {
+      viewport.restoreNodeChildren(generatorPreview.nodeIndex)
+    }
+    generatorPreview = null
+  }
+
+  function sourceErrorTitle(code: string): string {
+    switch (code) {
+      case 'source-hash-mismatch':
+        return 'The generator source does not match its declared hash'
+      case 'source-fetch-failed':
+        return 'The generator source could not be fetched'
+      case 'source-http':
+        return 'The generator source returned an HTTP error'
+      case 'source-too-large':
+        return 'The generator source is too large'
+      case 'source-not-utf8':
+        return 'The generator source is not valid UTF-8'
+      case 'source-url-invalid':
+        return 'The generator URL is not a valid HTTPS URL'
+      default:
+        return 'The generator source is unavailable'
+    }
+  }
+
+  function runErrorTitle(code: string): string {
+    switch (code) {
+      case 'timeout':
+        return 'The generator did not finish in time'
+      case 'runtime-unavailable':
+      case 'runtime-mismatch':
+        return 'The generator runtime is unavailable'
+      case 'output-size':
+        return 'The generated asset is too large'
+      case 'abi-output':
+      case 'abi-scene':
+        return 'The generator returned an invalid object'
+      case 'material':
+        return 'The generator output uses an unsupported material'
+      case 'extension':
+      case 'extras':
+      case 'external-uri':
+        return 'The generator output contains unsupported data'
+      case 'preview-unavailable':
+        return 'The generated preview cannot be attached'
+      default:
+        return 'The generator preview failed'
+    }
+  }
+
+  function setGeneratorError(instance: GeneratorInstance, code: string, title: string, detail: string): void {
+    updateGeneratorState({
+      phase: 'error',
+      consent: null,
+      error: { code, title, detail },
+    })
+    pushNotice({
+      id: `generator-error:${instance.nodeIndex}`,
+      level: 'error',
+      code,
+      title,
+      detail,
+    })
+  }
+
+  function sourceDisplay(text: string): { sourceText: string; sourceTruncated: boolean } {
+    const limit = 200_000
+    return {
+      sourceText: text.slice(0, limit),
+      sourceTruncated: text.length > limit,
+    }
+  }
+
+  function scheduleGeneratorPreview(delayMs = 300): void {
+    clearGeneratorTimer()
+    const state = generator.value
+    if (!state || disposed || !state.live) return
+    const payload = state.instance.payload
+    if (!payload || state.instance.status !== 'valid') return
+    if (validateDraft(payload, state.draft).length > 0) return
+    generatorTimer = setTimeout(() => {
+      generatorTimer = null
+      void runGeneratorPreview()
+    }, delayMs)
+  }
+
+  async function runGeneratorPreview(): Promise<void> {
+    const state = generator.value
+    if (disposed || !state) return
+    const instance = state.instance
+    const payload = instance.payload
+    if (!payload || instance.status !== 'valid') return
+    const draft = { ...state.draft }
+    if (validateDraft(payload, draft).length > 0) return
+    const approvalKey = generatorApprovalKey(instance)
+    if (!approvalKey) return
+    if (!generatorApproved.has(approvalKey)) {
+      updateGeneratorState({
+        phase: 'consent',
+        consent: generatorConsent(instance),
+        error: null,
+      })
+      return
+    }
+    if (generatorRunning) {
+      generatorQueued = true
+      return
+    }
+
+    generatorRunning = true
+    const revision = generatorRevision
+    const stale = (): boolean =>
+      disposed || revision !== generatorRevision || generator.value?.instance !== instance
+
+    try {
+      updateGeneratorState({ phase: 'fetching', error: null, consent: null })
+      const loaded = await loadTenonSource(payload)
+      if (stale()) return
+      if (!loaded.ok) {
+        setGeneratorError(instance, loaded.code, sourceErrorTitle(loaded.code), loaded.message)
+        return
+      }
+      const display = sourceDisplay(loaded.source.text)
+      updateGeneratorState({ phase: 'running', ...display })
+      const input = buildGeneratorInput(payload, draft)
+      const result = await runTenonGenerator({
+        source: loaded.source.text,
+        entry: payload.generator.entry,
+        values: input,
+      })
+      if (stale()) return
+      if (!result.ok) {
+        setGeneratorError(instance, result.code, runErrorTitle(result.code), result.message)
+        return
+      }
+      const inspection = inspectTenonGlb(result.glb)
+      if (!inspection.ok) {
+        setGeneratorError(instance, inspection.code, runErrorTitle(inspection.code), inspection.message)
+        return
+      }
+      const root = await parseTenonPreview(result.glb)
+      if (stale()) {
+        disposeObjectResources(root)
+        return
+      }
+      if (!viewport || !viewport.replaceNodeChildren(instance.nodeIndex, [root])) {
+        disposeObjectResources(root)
+        setGeneratorError(
+          instance,
+          'preview-unavailable',
+          runErrorTitle('preview-unavailable'),
+          'The wrapper node is not available in the current viewport.',
+        )
+        return
+      }
+      generatorPreview = {
+        nodeIndex: instance.nodeIndex,
+        values: { ...draft },
+        glb: result.glb,
+      }
+      clearNotice(`generator-error:${instance.nodeIndex}`)
+      updateGeneratorState({
+        phase: 'ready',
+        previewValues: { ...draft },
+        error: null,
+        consent: null,
+        ...display,
+      })
+    } catch (error) {
+      if (!stale()) {
+        setGeneratorError(
+          instance,
+          'internal',
+          runErrorTitle('internal'),
+          error instanceof Error ? error.message : String(error),
+        )
+      }
+    } finally {
+      generatorRunning = false
+      if (generatorQueued && !disposed) {
+        generatorQueued = false
+        void runGeneratorPreview()
+      }
+    }
+  }
+
+  function generatorActions(): GeneratorActions {
+    return {
+      open(instance) {
+        if (disposed) return
+        invalidateGenerator()
+        clearGeneratorPreview(true)
+        setGeneratorState(initialGeneratorState(instance))
+      },
+      close() {
+        invalidateGenerator()
+        clearGeneratorPreview(true)
+        setGeneratorState(null)
+      },
+      setValue(key, value) {
+        const state = generator.value
+        if (!state) return
+        invalidateGenerator()
+        const draft = { ...state.draft, [key]: value }
+        updateGeneratorState({ draft, error: null })
+        if (state.live) scheduleGeneratorPreview()
+      },
+      applyPreset(name) {
+        const state = generator.value
+        const payload = state?.instance.payload
+        if (!state || !payload) return
+        invalidateGenerator()
+        updateGeneratorState({
+          draft: applyPreset(payload, state.draft, name),
+          error: null,
+        })
+        if (state.live) scheduleGeneratorPreview()
+      },
+      reset() {
+        const state = generator.value
+        const payload = state?.instance.payload
+        if (!state || !payload) return
+        invalidateGenerator()
+        updateGeneratorState({ draft: resetDraft(payload), error: null })
+        if (state.live) scheduleGeneratorPreview()
+      },
+      discard() {
+        const state = generator.value
+        if (!state) return
+        invalidateGenerator()
+        clearGeneratorPreview(true)
+        updateGeneratorState({
+          draft: state.instance.payload ? draftFromPayload(state.instance.payload) : {},
+          phase: 'idle',
+          error: null,
+          previewValues: null,
+          consent: null,
+        })
+      },
+      preview() {
+        void runGeneratorPreview()
+      },
+      setLive(live) {
+        const state = generator.value
+        if (!state) return
+        updateGeneratorState({ live })
+        if (live) scheduleGeneratorPreview()
+        else clearGeneratorTimer()
+      },
+      approveConsent() {
+        const state = generator.value
+        if (!state) return
+        const key = generatorApprovalKey(state.instance)
+        if (key) generatorApproved.add(key)
+        updateGeneratorState({ consent: null, phase: 'idle', error: null })
+        void runGeneratorPreview()
+      },
+      cancelConsent() {
+        updateGeneratorState({ consent: null, phase: 'idle' })
+      },
+      retry() {
+        void runGeneratorPreview()
+      },
+    }
   }
 
   function revokeRelinkUrls(): void {
@@ -236,6 +580,12 @@ async function main(): Promise<void> {
   async function reloadFromDisk(): Promise<void> {
     if (disposed) return
     setPhase('loading')
+    generatorApproved.clear()
+    clearTenonSourceCache()
+    invalidateGenerator()
+    clearGeneratorPreview(true)
+    setGeneratorState(null)
+    setGeneratorCatalog([])
     const content = await editor.readFile(path, 'binary')
     sourceBytes = new Uint8Array(content.bytes)
     baselineContent = { bytes: copyArrayBuffer(content.bytes) }
@@ -258,9 +608,11 @@ async function main(): Promise<void> {
     unsupported = parsed.unsupportedExtensions
     setDocumentCapabilities(documentModel !== null && unsupported.length === 0, unsupported)
 
+    const generators = documentModel ? collectGenerators(documentModel) : []
+    setGeneratorCatalog(generators)
     if (documentModel) {
       setRepair(buildRepairModel(documentModel, resources.probes, relinks))
-      setExplorer(buildExplorerModel(documentModel, resources.probes))
+      setExplorer(buildExplorerModel(documentModel, resources.probes, generators))
     } else {
       setRepair(null)
       setExplorer(null)
@@ -271,6 +623,7 @@ async function main(): Promise<void> {
       (notice) =>
         notice.id.startsWith('relink-failed:') ||
         notice.id.startsWith('read-error:') ||
+        notice.id.startsWith('generator-error:') ||
         notice.id === 'save-failed' ||
         notice.id === 'serialization-failed' ||
         notice.id === 'external-change-dirty' ||
@@ -286,10 +639,16 @@ async function main(): Promise<void> {
 
   function applyPlan(plan: { relinks: RelinkMap; document: Document; repair: ReturnType<typeof buildRepairModel> }): void {
     if (disposed || !resources) return
+    invalidateGenerator()
+    clearGeneratorPreview(true)
+    generatorApproved.clear()
+    setGeneratorState(null)
     documentModel = plan.document
     relinks = plan.relinks
+    const generators = collectGenerators(plan.document)
+    setGeneratorCatalog(generators)
     setRepair(plan.repair)
-    setExplorer(buildExplorerModel(plan.document, currentProbes()))
+    setExplorer(buildExplorerModel(plan.document, currentProbes(), generators))
     updateNotices()
     syncDirty()
     void loadPreview()
@@ -415,6 +774,7 @@ async function main(): Promise<void> {
       void reloadFromDisk().catch(reportReadError)
     },
   })
+  setGeneratorActions(generatorActions())
   setPickerAvailable(editor.capabilities.filePicker)
 
   editor.onSaveRequest(async () => {
@@ -469,6 +829,10 @@ async function main(): Promise<void> {
       format = formatForFileName(change.path)
     }
     if (change.kind === 'deleted') {
+      invalidateGenerator()
+      clearGeneratorPreview(true)
+      setGeneratorState(null)
+      setGeneratorCatalog([])
       pushNotice(noticeForDeletion(path))
       if (!dirty) setPhase('error')
       return
@@ -492,6 +856,12 @@ async function main(): Promise<void> {
 
   editor.onDispose(() => {
     disposed = true
+    invalidateGenerator()
+    clearGeneratorPreview(false)
+    setGeneratorState(null)
+    setGeneratorCatalog([])
+    setGeneratorActions(null)
+    clearTenonSourceCache()
     saveQueue.dispose()
     disposeSelectionEffect()
     viewport?.dispose()

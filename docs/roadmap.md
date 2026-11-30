@@ -9,6 +9,10 @@ next begins. Work on a milestone is managed as an OpenSpec change under
 ```text
 M1 open + preview   ->   M2 structure explorer   ->   M3 reference tweaks
  (archived 2026-11-18)      (archived 2026-11-19)       (archived 2026-11-19)
+                                                        |
+                                                        v
+                                      M4 TENON generator preview
+                                      (delivered 2026-11-30)
 ```
 
 ## M1 — Open + 3D preview
@@ -111,6 +115,38 @@ Scope (UX finalized in the M3 OpenSpec change):
 Exit criteria: a broken-reference sample is repaired and saved; the saved
 file reopens cleanly and previews; an external concurrent write leaves
 the buffer intact and the tab dirty.
+
+## M4 — TENON generator preview
+
+**Goal.** Make assets carrying the draft `TENON_generator` node extension
+first-class: preserve the recipe, expose its parameters, and let users try
+new values in the viewport without executing untrusted source in the editor
+realm or changing the opened file.
+
+**Status.** Delivered and verified on 2026-11-30. The OpenSpec change is
+`m4-tenon-generator`; D-15 to D-19 record the decisions. Apply/save is a
+separate follow-up change.
+
+Scope:
+
+- Register a raw-payload `TENON_generator` document extension so TENON
+  documents stay editable and the payload round-trips (D-16).
+- Validate the v1 payload and present a full-height parameter panel with
+  schema-driven controls, presets, reset/discard, provenance/licence and
+  source disclosure (D-18).
+- Discover generators in the structure explorer and through a stage pill.
+- Fetch or read the source, verify its SHA-256, and execute it only in a
+  fresh opaque-origin iframe with a pinned local three.js `0.180.0` runtime,
+  a network-denying CSP, time limits and output validation (D-17).
+- Live preview after one explicit consent, debounced with a Live toggle.
+  The preview swaps only the wrapper's three.js children and never mutates
+  the document or marks it dirty (D-19).
+- No manifest permission, editor glob or consent-surface change.
+
+Exit criteria: a synthetic TENON fixture and a real Polyfork TENON export
+open, pass consent, fetch/verify the source, rebuild live and keep Save
+byte-identical; the deployed shell mounts the panel and the sandbox; the
+unit, build and full e2e suites pass.
 
 ## Verification strategy (all milestones)
 

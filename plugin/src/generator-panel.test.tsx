@@ -1,0 +1,270 @@
+// @vitest-environment jsdom
+import { Document } from '@gltf-transform/core'
+import { render } from 'preact'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import {
+  mountApp,
+  selection,
+  setDocumentCapabilities,
+  setExplorer,
+  setManualEntry,
+  setPickerAvailable,
+  setRepair,
+  setRepairActions,
+  setRepairPending,
+  selectEntry,
+  ui,
+} from './app'
+import { collectGenerators, type GeneratorInstance } from './generators'
+import {
+  clearGeneratorState,
+  initialGeneratorState,
+  setGeneratorActions,
+  setGeneratorCatalog,
+  setGeneratorState,
+  type GeneratorActions,
+} from './generator-ui'
+import { attachTenonPayload } from './tenon-extension'
+import type { TenonPayload } from './tenon'
+import type { ExplorerEntry } from './explorer-model'
+
+function payload(): TenonPayload {
+  return {
+    version: 1,
+    generator: {
+      format: 'javascript-esm',
+      formatVersion: 1,
+      entry: 'createAsset',
+      abi: { input: { kind: 'parameter-object' }, output: { kind: 'object3d' } },
+      runtime: { name: 'three', version: '0.180.0' },
+      source: 'export function createAsset() {}',
+      sha256: 'a'.repeat(64),
+      license: { name: 'MIT', spdx: 'MIT' },
+    },
+    parameters: {
+      schema: [
+        {
+          key: 'size',
+          type: 'number',
+          minimum: 0.5,
+          maximum: 2,
+          multipleOf: 0.1,
+          control: 'range',
+          default: 1,
+          title: 'Size',
+          description: 'Overall size.',
+          unit: 'm',
+        },
+        { key: 'shape', type: 'string', enum: ['box', 'cylinder'], control: 'select', default: 'box' },
+        { key: 'color', type: 'string', format: 'color', control: 'color', default: '#6d6660' },
+        { key: 'wireframe', type: 'boolean', control: 'toggle', default: false },
+      ],
+      values: { size: 1, shape: 'box', color: '#6d6660', wireframe: false },
+      presets: { tall: { size: 1.6 } },
+    },
+    provenance: { assetId: 'tenon-box', title: 'TENON Box', url: 'https://example.com/tenon-box' },
+  }
+}
+
+function instance(): GeneratorInstance {
+  const document = new Document()
+  const scene = document.createScene('Scene')
+  const node = document.createNode('Wrapper')
+  scene.addChild(node)
+  attachTenonPayload(document, node, payload())
+  return collectGenerators(document)[0]
+}
+
+function actions(overrides: Partial<GeneratorActions> = {}): GeneratorActions {
+  return {
+    open: vi.fn(),
+    close: vi.fn(),
+    setValue: vi.fn(),
+    applyPreset: vi.fn(),
+    reset: vi.fn(),
+    discard: vi.fn(),
+    preview: vi.fn(),
+    setLive: vi.fn(),
+    approveConsent: vi.fn(),
+    cancelConsent: vi.fn(),
+    retry: vi.fn(),
+    ...overrides,
+  }
+}
+
+let root: HTMLElement | null = null
+
+function mount(): void {
+  document.body.innerHTML = '<div id="app"></div>'
+  root = document.getElementById('app')
+  mountApp(root!)
+}
+
+afterEach(() => {
+  if (root) render(null, root)
+  root = null
+  setDocumentCapabilities(true, [])
+  setRepair(null)
+  setPickerAvailable(true)
+  setRepairPending(null)
+  setManualEntry(null)
+  setRepairActions(null)
+  setExplorer(null)
+  setGeneratorCatalog([])
+  clearGeneratorState()
+  setGeneratorActions(null)
+  selection.value = null
+  ui.value = { phase: 'loading', notices: [] }
+  document.body.innerHTML = ''
+})
+
+describe('generator panel', () => {
+  it('renders schema controls, presets and source metadata', () => {
+    const generatorInstance = instance()
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState(initialGeneratorState(generatorInstance))
+    setGeneratorActions(actions())
+    mount()
+
+    expect(root!.querySelector('.generator-title')?.textContent).toBe('TENON Box')
+    expect(root!.querySelector('[data-param-key="size"]')).not.toBeNull()
+    expect(root!.querySelector('[data-param-key="shape"] select')).not.toBeNull()
+    expect(root!.querySelector('[data-param-key="color"] input[type="color"]')).not.toBeNull()
+    expect(root!.querySelector('[data-param-key="wireframe"] input[type="checkbox"]')).not.toBeNull()
+    expect(root!.textContent).toContain('tall')
+    expect(root!.textContent).toContain('a'.repeat(64))
+    expect(root!.textContent).toContain('Preview only')
+  })
+
+  it('edits a range value and applies a preset through the actions', () => {
+    const generatorInstance = instance()
+    const api = actions()
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState(initialGeneratorState(generatorInstance))
+    setGeneratorActions(api)
+    mount()
+
+    const range = root!.querySelector('[data-param-key="size"] input[type="range"]') as HTMLInputElement
+    range.value = '1.5'
+    range.dispatchEvent(new Event('input', { bubbles: true }))
+    expect(api.setValue).toHaveBeenCalledWith('size', 1.5)
+
+    const preset = [...root!.querySelectorAll('button')].find((button) => button.textContent === 'tall')
+    preset!.click()
+    expect(api.applyPreset).toHaveBeenCalledWith('tall')
+  })
+
+  it('marks an invalid value and disables preview', () => {
+    const generatorInstance = instance()
+    const state = initialGeneratorState(generatorInstance)
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState({ ...state, draft: { ...state.draft, size: 9 } })
+    setGeneratorActions(actions())
+    mount()
+
+    expect(root!.querySelector('[data-param-key="size"] .generator-field-error')?.textContent).toContain(
+      'at most 2',
+    )
+    const preview = [...root!.querySelectorAll('button')].find(
+      (button) => button.textContent === 'Preview',
+    ) as HTMLButtonElement
+    expect(preview.disabled).toBe(true)
+  })
+
+  it('shows the consent dialog and runs on approval', () => {
+    const generatorInstance = instance()
+    const api = actions()
+    const state = initialGeneratorState(generatorInstance)
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState({
+      ...state,
+      phase: 'consent',
+      consent: {
+        kind: 'inline',
+        origin: 'inline',
+        expectedSha256: 'a'.repeat(64),
+        runtime: 'three 0.180.0',
+        licenseName: 'MIT',
+        provenanceTitle: 'TENON Box',
+        sourceSize: 1024,
+      },
+    })
+    setGeneratorActions(api)
+    mount()
+
+    expect(root!.querySelector('[role="dialog"]')?.textContent).toContain('Run this generator?')
+    const run = [...root!.querySelectorAll('[role="dialog"] button')].find(
+      (button) => button.textContent === 'Run generator',
+    ) as HTMLButtonElement
+    run.click()
+    expect(api.approveConsent).toHaveBeenCalledTimes(1)
+  })
+
+  it('closes the panel back to the structure', () => {
+    const generatorInstance = instance()
+    const api = actions()
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState(initialGeneratorState(generatorInstance))
+    setGeneratorActions(api)
+    mount()
+
+    ;(root!.querySelector('.generator-back') as HTMLButtonElement).click()
+    expect(api.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('offers a stage pill when the panel is closed', () => {
+    const generatorInstance = instance()
+    const api = actions()
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorActions(api)
+    mount()
+
+    const pill = root!.querySelector('.generator-pill') as HTMLButtonElement
+    expect(pill).not.toBeNull()
+    pill.click()
+    expect(api.open).toHaveBeenCalledWith(generatorInstance)
+  })
+
+  it('opens the panel from a generator-bearing node inspector', () => {
+    const generatorInstance = instance()
+    const api = actions()
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorActions(api)
+    const entry: ExplorerEntry = {
+      id: 'nodes:0',
+      kind: 'node',
+      index: 0,
+      nodeIndex: 0,
+      generator: true,
+      label: 'Wrapper',
+      detail: 'generator',
+      details: [],
+    }
+    selection.value = entry
+    mount()
+
+    const button = root!.querySelector('[data-action="open-generator"]') as HTMLButtonElement
+    expect(button).not.toBeNull()
+    button.click()
+    expect(api.open).toHaveBeenCalledWith(generatorInstance)
+  })
+
+  it('opens the panel when a generator entry is selected', () => {
+    const generatorInstance = instance()
+    const api = actions()
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorActions(api)
+    const entry: ExplorerEntry = {
+      id: 'generators:0',
+      kind: 'generator',
+      index: 0,
+      nodeIndex: 0,
+      label: 'TENON Box',
+      detail: '4 parameters',
+      details: [],
+    }
+    selectEntry(entry)
+    expect(api.open).toHaveBeenCalledWith(generatorInstance)
+    expect(selection.value).toBe(entry)
+  })
+})

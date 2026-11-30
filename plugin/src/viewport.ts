@@ -11,6 +11,7 @@ import { DRACOLoader } from 'three/addons/loaders/DRACOLoader.js'
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js'
 import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import { NodeOverrides, disposeObjectResources } from './node-overrides'
 
 export type ThemeName = 'dark' | 'light' | 'high-contrast'
 
@@ -31,6 +32,12 @@ export interface Viewport {
   load(bytes: ArrayBuffer, urls: Map<string, string>): Promise<void>
   /** Frames the glTF node with this index; no-op for unknown/non-spatial nodes. */
   focusNode(index: number): void
+  /** Replaces a node's children with a transient generator preview. */
+  replaceNodeChildren(index: number, children: THREE.Object3D[]): boolean
+  /** Restores the baked children of a node and releases the preview. */
+  restoreNodeChildren(index: number): void
+  /** Restores every transient child override. */
+  clearNodeOverrides(): void
   setTheme(theme: ThemeName): void
   dispose(): void
 }
@@ -88,6 +95,7 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
   let pmrem: THREE.PMREMGenerator | null = null
   let loaded: SceneResources | null = null
   let nodeObjects = new Map<number, THREE.Object3D>()
+  const overrides = new NodeOverrides(disposeObjectResources)
   let resizeObserver: ResizeObserver | null = null
   let frameHandle = 0
   let disposed = false
@@ -145,22 +153,8 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
 
   const disposeScene = (): void => {
     if (!loaded) return
-    const geometries = new Set<THREE.BufferGeometry>()
-    const materials = new Set<THREE.Material>()
-    loaded.scene.traverse((object) => {
-      const mesh = object as THREE.Mesh
-      if (mesh.geometry) geometries.add(mesh.geometry)
-      const material = (mesh as unknown as { material?: THREE.Material | THREE.Material[] }).material
-      if (Array.isArray(material)) material.forEach((entry) => materials.add(entry))
-      else if (material) materials.add(material)
-    })
-    for (const geometry of geometries) geometry.dispose()
-    for (const material of materials) {
-      for (const value of Object.values(material)) {
-        if (value instanceof THREE.Texture) value.dispose()
-      }
-      material.dispose()
-    }
+    overrides.clear(nodeObjects)
+    disposeObjectResources(loaded.scene)
     loaded.environmentTarget?.dispose()
     loaded = null
     nodeObjects.clear()
@@ -236,6 +230,25 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
     requestRender()
   }
 
+  const replaceNodeChildren = (index: number, children: THREE.Object3D[]): boolean => {
+    const object = nodeObjects.get(index)
+    if (!object) return false
+    const applied = overrides.replace(index, object, children)
+    if (applied) requestRender()
+    return applied
+  }
+
+  const restoreNodeChildren = (index: number): void => {
+    const object = nodeObjects.get(index)
+    if (!object) return
+    if (overrides.restore(index, object)) requestRender()
+  }
+
+  const clearNodeOverrides = (): void => {
+    overrides.clear(nodeObjects)
+    requestRender()
+  }
+
   const setTheme = (next: ThemeName): void => {
     theme = next
     applyThemeColor()
@@ -261,5 +274,13 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
     camera = null
   }
 
-  return { load, focusNode, setTheme, dispose }
+  return {
+    load,
+    focusNode,
+    replaceNodeChildren,
+    restoreNodeChildren,
+    clearNodeOverrides,
+    setTheme,
+    dispose,
+  }
 }

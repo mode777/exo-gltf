@@ -1,7 +1,39 @@
 import { Document, Extension } from '@gltf-transform/core'
 import { describe, expect, it, vi } from 'vitest'
 import { buildExplorerModel, focusNodeIndex } from './explorer-model'
+import { collectGenerators } from './generators'
+import { attachTenonPayload } from './tenon-extension'
 import type { ProbeResult } from './resources'
+
+function tenonPayload(title = 'TENON Box') {
+  return {
+    version: 1,
+    generator: {
+      format: 'javascript-esm',
+      formatVersion: 1,
+      entry: 'createAsset',
+      abi: { input: { kind: 'parameter-object' }, output: { kind: 'object3d' } },
+      runtime: { name: 'three', version: '0.180.0' },
+      source: 'export function createAsset() {}',
+      sha256: 'a'.repeat(64),
+      license: { name: 'MIT' },
+    },
+    parameters: {
+      schema: [
+        {
+          key: 'size',
+          type: 'number',
+          minimum: 1,
+          maximum: 2,
+          default: 1,
+          title: 'Size',
+        },
+      ],
+      values: { size: 1 },
+    },
+    provenance: { assetId: 'tenon-box', title },
+  }
+}
 
 class TestExtension extends Extension {
   static EXTENSION_NAME = 'KHR_test_extension'
@@ -152,5 +184,78 @@ describe('buildExplorerModel', () => {
     expect(focusNodeIndex(texture)).toBeNull()
     expect(focusNodeIndex(material)).toBeNull()
     expect(focusNodeIndex(null)).toBeNull()
+  })
+
+  it('lists generator instances and marks their nodes', () => {
+    const document = new Document()
+    const scene = document.createScene('Scene')
+    const wrapper = document.createNode('Wrapper')
+    const baked = document.createNode('Baked')
+    scene.addChild(wrapper)
+    wrapper.addChild(baked)
+    attachTenonPayload(document, wrapper, tenonPayload())
+
+    const generators = collectGenerators(document)
+    expect(generators).toHaveLength(1)
+    expect(generators[0]).toMatchObject({
+      nodeIndex: 0,
+      nodeName: 'Wrapper',
+      title: 'TENON Box',
+      status: 'valid',
+      parameterCount: 1,
+      sourceKind: 'inline',
+      runtime: 'three 0.180.0',
+      licenseName: 'MIT',
+    })
+
+    const model = buildExplorerModel(document, [], generators)
+    expect(model.groups.map((group) => group.id)).toEqual([
+      'scenes',
+      'nodes',
+      'generators',
+      'extensions',
+    ])
+    const group = model.groups.find((entry) => entry.id === 'generators')!
+    expect(group.count).toBe(1)
+    const entry = group.getEntries()[0]
+    expect(entry).toMatchObject({
+      id: 'generators:0',
+      kind: 'generator',
+      label: 'TENON Box',
+      detail: '1 parameter',
+      nodeIndex: 0,
+    })
+    expect(entry.details).toContainEqual({ label: 'Node', value: '#0 Wrapper' })
+    expect(focusNodeIndex(entry)).toBe(0)
+
+    const node = model.groups.find((group) => group.id === 'nodes')!.getEntries()[0]
+    expect(node).toMatchObject({ generator: true, nodeIndex: 0 })
+    expect(node.details).toContainEqual({
+      label: 'Generator',
+      value: 'TENON Box (1 parameters)',
+    })
+  })
+
+  it('keeps a malformed generator visible but not rebuildable', () => {
+    const document = new Document()
+    const scene = document.createScene('Scene')
+    const wrapper = document.createNode('Wrapper')
+    scene.addChild(wrapper)
+    attachTenonPayload(document, wrapper, { version: 1 })
+
+    const generators = collectGenerators(document)
+    expect(generators[0]).toMatchObject({ status: 'invalid', parameterCount: 0 })
+    const model = buildExplorerModel(document, [], generators)
+    const entry = model.groups.find((group) => group.id === 'generators')!.getEntries()[0]
+    expect(entry.detail).toBe('invalid payload')
+    expect(entry.details).toContainEqual({
+      label: 'Issue',
+      value: 'must be an object.',
+    })
+  })
+
+  it('omits the generators group when there are none', () => {
+    const model = buildExplorerModel(syntheticDocument(), probes)
+    expect(model.groups.some((group) => group.id === 'generators')).toBe(false)
   })
 })
