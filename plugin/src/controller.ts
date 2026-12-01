@@ -15,12 +15,19 @@ async function main(): Promise<void> {
       throw new Error('The controller entry must be mounted in register mode.')
     }
     connection.registration.register({ ...CONTRIBUTION })
+    connection.registration.registerPanel('structure')
     const ack = await connection.registration.complete()
     renderObservation(
-      { mode: 'register', phase: 'complete', accepted: ack.accepted, rejected: ack.rejected },
+      {
+        mode: 'register',
+        phase: 'complete',
+        accepted: ack.accepted,
+        acceptedPanels: ack.acceptedPanels,
+        rejected: ack.rejected,
+      },
       `glTF Viewer registered ${ack.accepted.length}`,
     )
-    console.log('EXO_GLTF_REGISTER', ack.accepted, ack.rejected)
+    console.log('EXO_GLTF_REGISTER', ack.accepted, ack.acceptedPanels, ack.rejected)
   } catch (error) {
     const details = errorDetails(error)
     renderObservation({ mode: 'register', phase: 'error', error: details }, 'glTF Viewer register error')

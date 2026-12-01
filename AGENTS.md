@@ -61,6 +61,15 @@ shadow-casting directional key light with asset-scaled shadow bounds (D-28).
 It is preview-only, implemented, visually verified and deployed as plugin
 `0.4.0`; only the archive remains.
 
+Post-M5 (`exo-side-panel`) moves the Structure, Inspector, Reference repairs,
+Ambient occlusion and TENON generator UI out of the editor iframe into a
+shell-owned `secondary` Exo panel bound with `companionPanels` (D-29). The
+editor remains the only document/save owner; the panel follows the active
+editor over serialisable local-event snapshots and targeted intents. The
+vendored SDK is refreshed unmodified to `1.11.0`, the engine floor is
+`>=0.11.0`, and permissions/consent are unchanged. Unit/build and the full
+e2e suite pass; deployment as `0.5.0` is pending.
+
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting
 choice as decided unless it has been agreed with the user and recorded in

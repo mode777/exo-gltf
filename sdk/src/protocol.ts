@@ -5,14 +5,19 @@
  */
 
 export const PROTOCOL_VERSION = '1'
-export const SDK_VERSION = '1.3.0'
+export const SDK_VERSION = '1.11.0'
 
 export const READY_TIMEOUT_MS = 10_000
 export const REGISTRATION_TIMEOUT_MS = 10_000
 export const MAX_IN_FLIGHT_REQUESTS = 64
 export const MAX_ID_LENGTH = 64
+export const MAX_LOCAL_EVENT_BYTES = 1024 * 1024
+export const MAX_VIEW_PAYLOAD_BYTES = 64 * 1024
+export const MAX_NEW_FILE_BYTES = 8 * 1024 * 1024
 
-export type PluginMode = 'register' | 'editor'
+const LOCAL_TOPIC_PATTERN = /^local\/[a-z0-9][a-z0-9._-]{0,63}$/
+
+export type PluginMode = 'register' | 'editor' | 'view'
 export type ThemeName = 'dark' | 'light' | 'high-contrast'
 export type PluginPermission =
   'workspace:read' | 'workspace:write' | 'workspace:list' | 'events:subscribe'
@@ -35,13 +40,14 @@ export type ShellErrorCode =
   | 'not-found'
   | 'not-a-file'
   | 'not-a-directory'
+  | 'already-exists'
   | 'too-large'
   | 'conflict'
   | 'rate-limited'
+  | 'unsupported-topic'
   | 'internal'
 
-export type SdkErrorCode =
-  ShellErrorCode | 'bootstrap' | 'identity' | 'unsupported-topic' | 'closed'
+export type SdkErrorCode = ShellErrorCode | 'bootstrap' | 'identity' | 'closed'
 
 export interface ExoProtocolErrorDetails {
   expected?: string
@@ -90,14 +96,56 @@ export interface EditorCapabilities {
   requestFiles: boolean
   /** Shell support bit for `plugin/request-files`; false on older shells. */
   filePicker: boolean
+  /** Shell support bit for `plugin/request-new-file`; false on older shells. */
+  createFile: boolean
   /** Shell support bit for `plugin/request-list`; false on older shells. */
   directoryListing: boolean
+  /** Shell support bit for plugin-local publication and subscription. */
+  localEvents: boolean
+  /** Shell support bit for `plugin/open-file`. */
+  openFile: boolean
+  /** Shell support bit for `plugin/open-view`. */
+  openView: boolean
+  /** Shell support bit for `plugin/request-panel`. */
+  requestPanel: boolean
+  /** Shell support bit for `shell/command`; absent on older shells. */
+  commands: boolean
+  /** Shell support bit for `editor.instanceId`, `activeEditor` and `editor/active`. */
+  editorContext: boolean
+}
+
+export type ViewCapabilities = EditorCapabilities
+
+export interface RegistrationCapabilities {
+  /** Shell support bit for plugin-local publication and subscription. */
+  localEvents: boolean
+  /** Shell support bit for `contributes.newFiles` registration. */
+  newFiles: boolean
+  /** Shell support bit for the `bottom` panel location. */
+  bottomPanel: boolean
 }
 
 export interface FilePickerOptions {
   multiple?: boolean
   /** Optional workspace-relative or `/`-rooted start hint. */
   directory?: string
+}
+
+export type NewFileContent = { text: string } | { bytes: ArrayBuffer }
+
+export interface NewFileOptions {
+  /** Exactly one of `text` or `bytes` is required. */
+  text?: string
+  bytes?: ArrayBuffer | ArrayBufferView
+  /** A one-segment name hint; the shell validates it. */
+  suggestedName?: string
+  /** An optional workspace-relative or `/`-rooted start hint. */
+  directory?: string
+}
+
+export interface NewFileResult {
+  path: string
+  version: string
 }
 
 export interface DirectoryEntry {
@@ -140,16 +188,66 @@ interface ShellInitBase {
 
 export interface RegistrationInit extends ShellInitBase {
   mode: 'register'
+  capabilities: RegistrationCapabilities
 }
 
 export interface EditorInit extends ShellInitBase {
   mode: 'editor'
   file: FileMetadata
+  /** Present on a shell that supports editor context; `null` on an older shell. */
+  editor: { instanceId: string } | null
   capabilities: EditorCapabilities
   limits: EditorLimits
 }
 
-export type ShellInit = RegistrationInit | EditorInit
+export interface ViewOpenedBy {
+  pluginId: string
+  pluginName: string
+  origin: string
+}
+
+export interface ViewInitData {
+  kind: 'panel' | 'content'
+  id: string
+  title: string
+  instanceId: string
+  location?: 'primary' | 'secondary' | 'bottom'
+  /** One-shot data from the opener; never file content. */
+  payload?: unknown
+  openedBy?: ViewOpenedBy
+}
+
+export interface ActiveContentView {
+  pluginId: string
+  viewId: string
+  instanceId: string
+  instanceKey: string
+}
+
+export interface ActiveEditor {
+  pluginId: string
+  path: string
+  instanceId: string
+}
+
+export interface ViewInit extends ShellInitBase {
+  mode: 'view'
+  view: ViewInitData
+  /**
+   * The content view whose tab is active when this frame starts, limited to
+   * this plugin. `null` when another surface or no tab is active.
+   */
+  activeContentView: ActiveContentView | null
+  /**
+   * The active file editor of this plugin when its tab is active. `null` when
+   * another surface or no tab is active, or on an older shell.
+   */
+  activeEditor: ActiveEditor | null
+  capabilities: ViewCapabilities
+  limits: EditorLimits
+}
+
+export type ShellInit = RegistrationInit | EditorInit | ViewInit
 
 export interface FileEditorContribution {
   glob: string
@@ -158,18 +256,66 @@ export interface FileEditorContribution {
 }
 
 export type RegistrationRejectionReason =
-  'not-declared' | 'permission-denied' | 'invalid-glob' | 'invalid-contribution'
+  | 'not-declared'
+  | 'permission-denied'
+  | 'invalid-glob'
+  | 'invalid-contribution'
+  | 'target-not-registered'
 
 export interface RejectedContribution {
   index: number
   reason: RegistrationRejectionReason
+  kind?: 'fileEditor' | 'panel' | 'contentView' | 'command' | 'newFile'
   message?: string
 }
 
 export interface RegistrationAck {
   accepted: string[]
+  acceptedPanels: string[]
+  acceptedContentViews: string[]
+  acceptedCommands: string[]
+  acceptedNewFiles: string[]
   rejected: RejectedContribution[]
 }
+
+export interface CommandArgs {
+  path: string
+  kind: 'file' | 'directory'
+}
+
+export interface CommandInvocation {
+  /** The registered command id. */
+  command: string
+  args?: CommandArgs
+}
+
+export type CommandHandlerResult = void | { ok: true } | { ok: false; message?: string }
+
+export type CommandHandler = (
+  invocation: CommandInvocation,
+) => CommandHandlerResult | Promise<CommandHandlerResult>
+
+export interface CommandResult {
+  ok: boolean
+  message?: string
+}
+
+export interface OpenViewOptions {
+  /** Omit to target the caller's own plugin. */
+  pluginId?: string
+  viewId: string
+  /** Reuses an existing tab when the same key is open. */
+  instanceKey?: string
+  /** One-shot JSON data; at most 64 KiB. */
+  payload?: unknown
+}
+
+export interface PanelResult {
+  panel: string
+  open: boolean
+}
+
+export type PanelAction = 'show' | 'hide' | 'toggle'
 
 export interface ShellErrorPayload {
   code: ShellErrorCode
@@ -200,9 +346,22 @@ export const EVENT_TOPICS = [
   'workspace/file-changed',
   'workspace/closed',
   'config/changed',
+  'view/active',
+  'editor/active',
 ] as const
 
 export type EventTopic = (typeof EVENT_TOPICS)[number]
+export type LocalEventTopic = `local/${string}`
+export type AnyEventTopic = EventTopic | LocalEventTopic
+
+/** True for a well-formed `local/<name>` topic; the shell reserves the namespace. */
+export function isLocalEventTopic(value: unknown): value is LocalEventTopic {
+  return typeof value === 'string' && LOCAL_TOPIC_PATTERN.test(value)
+}
+
+export function isEventTopic(value: unknown): value is EventTopic {
+  return typeof value === 'string' && (EVENT_TOPICS as readonly string[]).includes(value)
+}
 
 export interface ThemeChangedPayload {
   theme: ThemeName
@@ -217,17 +376,40 @@ export interface ConfigChangedPayload {
   values: Record<string, unknown>
 }
 
+export type ViewActivePayload =
+  | { pluginId: string; active: false }
+  | {
+      pluginId: string
+      active: true
+      viewId: string
+      instanceId: string
+      instanceKey: string
+    }
+
+export type EditorActivePayload =
+  | { pluginId: string; active: false }
+  | { pluginId: string; active: true; path: string; instanceId: string }
+
 export interface EventPayloads {
   'theme/changed': ThemeChangedPayload
   'workspace/file-changed': FileChangedPayload
   'workspace/closed': WorkspaceClosedPayload
   'config/changed': ConfigChangedPayload
+  'view/active': ViewActivePayload
+  'editor/active': EditorActivePayload
 }
 
 export interface ShellEvent<T = unknown> {
-  topic: EventTopic
+  topic: AnyEventTopic
   seq: number
   payload: T
+  /** Present on local events: the publishing frame's opaque session id. */
+  from?: string
+}
+
+export type LocalEvent<T = unknown> = ShellEvent<T> & {
+  topic: LocalEventTopic
+  from: string
 }
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -252,6 +434,38 @@ export function isEnvelope(value: unknown): value is Envelope {
     return false
   }
   return true
+}
+
+function sizeOf(value: unknown, limit: number, seen: Set<object>): number {
+  if (typeof value === 'string') return value.length * 2
+  if (typeof value === 'number' || typeof value === 'boolean' || typeof value === 'bigint') return 8
+  if (value === null || value === undefined) return 0
+  if (value instanceof ArrayBuffer) return value.byteLength
+  if (ArrayBuffer.isView(value)) return value.byteLength
+  if (Array.isArray(value)) {
+    let total = 0
+    for (const item of value) {
+      total += sizeOf(item, limit - total, seen)
+      if (total > limit) return total
+    }
+    return total
+  }
+  if (typeof value === 'object') {
+    if (seen.has(value)) return 0
+    seen.add(value)
+    let total = 0
+    for (const [key, item] of Object.entries(value)) {
+      total += key.length * 2 + sizeOf(item, limit - total, seen)
+      if (total > limit) return total
+    }
+    return total
+  }
+  return 0
+}
+
+/** The same conservative envelope size rule the shell applies to payloads. */
+export function payloadTooLarge(payload: unknown, limit = MAX_LOCAL_EVENT_BYTES): boolean {
+  return sizeOf(payload, limit, new Set()) > limit
 }
 
 export interface EnvelopeOptions {

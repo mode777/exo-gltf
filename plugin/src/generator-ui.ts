@@ -1,7 +1,7 @@
 /** UI state shared by the editor orchestration and the generator panel. */
 
 import { signal } from '@preact/signals'
-import type { GeneratorInstance } from './generators'
+import type { GeneratorInstanceView } from './generators'
 import { draftFromPayload, type TenonScalar } from './tenon'
 
 export type GeneratorPhase = 'idle' | 'consent' | 'fetching' | 'running' | 'ready' | 'error'
@@ -24,7 +24,7 @@ export interface GeneratorConsent {
 }
 
 export interface GeneratorUiState {
-  instance: GeneratorInstance
+  instance: GeneratorInstanceView
   draft: Record<string, TenonScalar>
   phase: GeneratorPhase
   error: GeneratorError | null
@@ -38,7 +38,7 @@ export interface GeneratorUiState {
 }
 
 export interface GeneratorActions {
-  open(instance: GeneratorInstance): void
+  open(instance: GeneratorInstanceView): void
   close(): void
   setValue(key: string, value: TenonScalar): void
   applyPreset(name: string): void
@@ -51,14 +51,14 @@ export interface GeneratorActions {
   retry(): void
 }
 
-export const generatorCatalog = signal<readonly GeneratorInstance[]>([])
+export const generatorCatalog = signal<readonly GeneratorInstanceView[]>([])
 
-/** Null when the full-height panel is closed. */
+/** Null when the generator view is closed. */
 export const generator = signal<GeneratorUiState | null>(null)
 
 export const generatorActions: { current: GeneratorActions | null } = { current: null }
 
-export function initialGeneratorState(instance: GeneratorInstance): GeneratorUiState {
+export function initialGeneratorState(instance: GeneratorInstanceView): GeneratorUiState {
   return {
     instance,
     draft: instance.payload ? draftFromPayload(instance.payload) : {},
@@ -72,7 +72,7 @@ export function initialGeneratorState(instance: GeneratorInstance): GeneratorUiS
   }
 }
 
-export function setGeneratorCatalog(generators: readonly GeneratorInstance[]): void {
+export function setGeneratorCatalog(generators: readonly GeneratorInstanceView[]): void {
   generatorCatalog.value = generators
   const current = generator.value
   if (current) {

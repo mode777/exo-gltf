@@ -26,6 +26,14 @@ interface Manifest {
       label: string
       priority?: number
       rendering?: string
+      companionPanels?: string[]
+    }>
+    panels?: Array<{
+      id: string
+      title: string
+      icon?: string
+      location?: string
+      entry: string
     }>
   }
 }
@@ -37,10 +45,10 @@ describe('manifest', () => {
     expect(manifest.schemaVersion).toBe(1)
     expect(manifest.id).toBe('io.github.mode777.gltf')
     expect(manifest.name).toBe('glTF Viewer')
-    expect(manifest.version).toBe('0.4.0')
+    expect(manifest.version).toBe('0.5.0')
     expect(manifest.license).toBe('MIT')
     expect(manifest.publisher.name).toBe('Alex Klingenbeck')
-    expect(manifest.engines.exo).toBe('>=0.1.0')
+    expect(manifest.engines.exo).toBe('>=0.11.0')
     expect(manifest.permissions.sort()).toEqual([
       'events:subscribe',
       'workspace:read',
@@ -55,6 +63,17 @@ describe('manifest', () => {
     expect(editor.label).toBe('glTF')
     expect(editor.priority).toBe(0)
     expect(editor.rendering).toBe('frame')
+    expect(editor.companionPanels).toEqual(['structure'])
+  })
+
+  it('declares one shell-owned secondary structure panel', () => {
+    expect(manifest.contributes.panels).toHaveLength(1)
+    const [panel] = manifest.contributes.panels!
+    expect(panel.id).toBe('structure')
+    expect(panel.title).toBe('Structure')
+    expect(panel.icon).toBe('list-tree')
+    expect(panel.location).toBe('secondary')
+    expect(panel.entry).toBe('panel.html')
   })
 
   it('points at pages that exist inside the plugin root', () => {
@@ -62,14 +81,21 @@ describe('manifest', () => {
     for (const editor of manifest.contributes.fileEditors) {
       expect(existsSync(join(root, editor.entry))).toBe(true)
     }
+    for (const panel of manifest.contributes.panels ?? []) {
+      expect(existsSync(join(root, panel.entry)), panel.entry).toBe(true)
+    }
   })
 
-  it('is registered by the controller with the same glob, entry and label', () => {
+  it('is registered by the controller with the same glob, entry, label and panel', () => {
     const controller = read('src/controller.ts')
     const [editor] = manifest.contributes.fileEditors
     expect(controller).toContain(`glob: '${editor.glob}'`)
     expect(controller).toContain(`entry: '${editor.entry}'`)
     expect(controller).toContain(`label: '${editor.label}'`)
+    expect(controller).toContain('registerPanel')
+    for (const panel of manifest.contributes.panels ?? []) {
+      expect(controller).toContain(`'${panel.id}'`)
+    }
   })
 })
 
@@ -77,7 +103,10 @@ describe('protocol hygiene', () => {
   const sources = [
     'src/controller.ts',
     'src/editor.ts',
-    'src/app.tsx',
+    'src/panel.ts',
+    'src/stage.tsx',
+    'src/panel-app.tsx',
+    'src/panel-protocol.ts',
     'src/viewport.ts',
     'src/resources.ts',
     'src/glb.ts',
@@ -86,6 +115,7 @@ describe('protocol hygiene', () => {
     'src/observation.ts',
     'plugin.html',
     'editor.html',
+    'panel.html',
   ]
 
   it('contains no hand-written protocol plumbing', () => {
@@ -97,8 +127,8 @@ describe('protocol hygiene', () => {
     expect(violations).toEqual([])
   })
 
-  it('connects both pages through the SDK browser adapter', () => {
-    for (const path of ['src/controller.ts', 'src/editor.ts']) {
+  it('connects all three pages through the SDK browser adapter', () => {
+    for (const path of ['src/controller.ts', 'src/editor.ts', 'src/panel.ts']) {
       expect(read(path), path).toContain("from '@exo/plugin-sdk/browser'")
     }
   })

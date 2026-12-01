@@ -2,19 +2,17 @@
 import { Document } from '@gltf-transform/core'
 import { render } from 'preact'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { mountPanel } from './panel-app'
 import {
-  mountApp,
-  selection,
-  setDocumentCapabilities,
-  setExplorer,
-  setManualEntry,
-  setPickerAvailable,
-  setRepair,
-  setRepairActions,
-  setRepairPending,
+  panel,
+  panelAvailable,
+  resetPanelState,
   selectEntry,
-  ui,
-} from './app'
+  selection,
+  setPanelActions,
+  type PanelActions,
+} from './panel-state'
+import type { PanelSnapshot } from './panel-protocol'
 import { collectGenerators, type GeneratorInstance } from './generators'
 import {
   clearGeneratorState,
@@ -92,29 +90,79 @@ function actions(overrides: Partial<GeneratorActions> = {}): GeneratorActions {
   }
 }
 
+function panelApi(overrides: Partial<PanelActions> = {}): PanelActions {
+  return {
+    select: vi.fn(),
+    openGenerator: vi.fn(),
+    closeGenerator: vi.fn(),
+    setGeneratorValue: vi.fn(),
+    applyGeneratorPreset: vi.fn(),
+    resetGenerator: vi.fn(),
+    discardGenerator: vi.fn(),
+    previewGenerator: vi.fn(),
+    setGeneratorLive: vi.fn(),
+    approveGeneratorConsent: vi.fn(),
+    cancelGeneratorConsent: vi.fn(),
+    retryGenerator: vi.fn(),
+    relink: vi.fn(),
+    revert: vi.fn(),
+    applyManual: vi.fn(),
+    setAoQuality: vi.fn(),
+    bakeAo: vi.fn(),
+    cancelAo: vi.fn(),
+    requestGroup: vi.fn(),
+    ...overrides,
+  }
+}
+
+function snapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
+  return {
+    editorId: 'editor-1',
+    revision: 1,
+    documentRevision: 1,
+    path: '/models/Box.gltf',
+    phase: 'ready',
+    documentEditable: true,
+    unsupportedExtensions: [],
+    explorer: { groups: [], isEmpty: true },
+    repairs: null,
+    ao: {
+      state: {
+        phase: 'idle',
+        quality: 'preview',
+        progress: 0,
+        result: null,
+        error: null,
+      },
+      availability: { enabled: false, reason: 'The opened document is not ready.' },
+    },
+    generators: [],
+    generator: null,
+    pickerAvailable: true,
+    ...overrides,
+  }
+}
+
 let root: HTMLElement | null = null
 
 function mount(): void {
-  document.body.innerHTML = '<div id="app"></div>'
-  root = document.getElementById('app')
-  mountApp(root!)
+  panel.value = snapshot()
+  panelAvailable.value = true
+  document.body.innerHTML = '<div id="panel"></div>'
+  root = document.getElementById('panel')
+  mountPanel(root!)
 }
 
 afterEach(() => {
   if (root) render(null, root)
   root = null
-  setDocumentCapabilities(true, [])
-  setRepair(null)
-  setPickerAvailable(true)
-  setRepairPending(null)
-  setManualEntry(null)
-  setRepairActions(null)
-  setExplorer(null)
+  resetPanelState()
+  panelAvailable.value = true
+  setPanelActions(null)
   setGeneratorCatalog([])
   clearGeneratorState()
   setGeneratorActions(null)
   selection.value = null
-  ui.value = { phase: 'loading', notices: [] }
   document.body.innerHTML = ''
 })
 
@@ -212,24 +260,11 @@ describe('generator panel', () => {
     expect(api.close).toHaveBeenCalledTimes(1)
   })
 
-  it('offers a stage pill when the panel is closed', () => {
-    const generatorInstance = instance()
-    const api = actions()
-    setGeneratorCatalog([generatorInstance])
-    setGeneratorActions(api)
-    mount()
-
-    const pill = root!.querySelector('.generator-pill') as HTMLButtonElement
-    expect(pill).not.toBeNull()
-    pill.click()
-    expect(api.open).toHaveBeenCalledWith(generatorInstance)
-  })
-
   it('opens the panel from a generator-bearing node inspector', () => {
     const generatorInstance = instance()
-    const api = actions()
+    const api = panelApi()
     setGeneratorCatalog([generatorInstance])
-    setGeneratorActions(api)
+    setPanelActions(api)
     const entry: ExplorerEntry = {
       id: 'nodes:0',
       kind: 'node',
@@ -246,14 +281,14 @@ describe('generator panel', () => {
     const button = root!.querySelector('[data-action="open-generator"]') as HTMLButtonElement
     expect(button).not.toBeNull()
     button.click()
-    expect(api.open).toHaveBeenCalledWith(generatorInstance)
+    expect(api.openGenerator).toHaveBeenCalledWith(0)
   })
 
   it('opens the panel when a generator entry is selected', () => {
     const generatorInstance = instance()
-    const api = actions()
+    const api = panelApi()
     setGeneratorCatalog([generatorInstance])
-    setGeneratorActions(api)
+    setPanelActions(api)
     const entry: ExplorerEntry = {
       id: 'generators:0',
       kind: 'generator',
@@ -264,7 +299,7 @@ describe('generator panel', () => {
       details: [],
     }
     selectEntry(entry)
-    expect(api.open).toHaveBeenCalledWith(generatorInstance)
+    expect(api.openGenerator).toHaveBeenCalledWith(0)
     expect(selection.value).toBe(entry)
   })
 })

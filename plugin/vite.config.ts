@@ -13,7 +13,7 @@ export default defineConfig(({ command }) => ({
   build: {
     target: 'es2022',
     rollupOptions: {
-      input: ['plugin.html', 'editor.html'],
+      input: ['plugin.html', 'editor.html', 'panel.html'],
     },
   },
   test: {

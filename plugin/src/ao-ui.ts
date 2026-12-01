@@ -31,12 +31,6 @@ export interface AoAvailability {
   reason: string | null
 }
 
-export interface AoActions {
-  bake(): void
-  cancel(): void
-  setQuality(quality: AoQuality): void
-}
-
 export const ao = signal<AoUiState>({
   phase: 'idle',
   quality: 'preview',
@@ -49,12 +43,6 @@ export const aoAvailability = signal<AoAvailability>({
   enabled: false,
   reason: 'The opened document is not ready.',
 })
-
-export const aoActions: { current: AoActions | null } = { current: null }
-
-export function setAoActions(actions: AoActions | null): void {
-  aoActions.current = actions
-}
 
 export function setAoAvailability(availability: AoAvailability): void {
   aoAvailability.value = availability

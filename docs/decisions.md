@@ -27,6 +27,7 @@ Source: exo-editor contracts,
 | C8 | Manifest globs **do** support brace alternation per the contract (`**/*.{gltf,glb}`) — the vendored skill's "no braces" note is outdated, and the skill itself defers to the contracts | One editor entry covers both extensions |
 | C9 | Reads of `/exo.json` and `/.exo/**` are denied; bytes arrive only through `editor.readFile()`; no postMessage outside the vendored SDK | Hard rules; restated because they are security-relevant |
 | C10 | `workspace:list` is a separate manifest permission that requires `workspace:read`; adding it to an already-approved plugin **re-prompts every user**. The shell picker needs only `workspace:read` | Pick only what M3 needs: the picker adds no consent prompt; listing does (D-08) |
+| C11 | The shell picker requires the requesting frame to be visible, active and focused (or acting under a live command invocation); reads and local events have no focus requirement | After moving the inspector out of the editor frame, the side panel opens the picker and the active editor reads the chosen path (D-29) |
 
 ## Decisions
 
@@ -72,10 +73,11 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed. The version is `0.4.0` from the post-M5 preview stage
-(2026-12-01; M5 shipped `0.3.0`, M4 `0.2.0` and its `0.2.1`/`0.2.2`
-patches); the id, name and publisher are unchanged, and the permission set
-is still `workspace:read`, `workspace:write` and `events:subscribe`.
+is MIT-licensed. The version is `0.5.0` from the shell side-panel change
+(2026-12-01; the preview stage shipped `0.4.0`, M5 `0.3.0`, M4 `0.2.0` and
+its `0.2.1`/`0.2.2` patches); the id, name and publisher are unchanged, and
+the permission set is still `workspace:read`, `workspace:write` and
+`events:subscribe`.
 
 ### D-04 3D engine — three.js (WebGL2)
 
@@ -299,7 +301,9 @@ than the 330 px inspector, and the stage pill makes the feature
 discoverable. Live feedback after one consent keeps the interaction fluid
 without executing on file open.
 
-**Status.** Agreed 2026-11-30.
+**Status.** Agreed 2026-11-30. D-29 later moves this panel from the editor
+iframe into the shell's secondary side panel; the panel body and parameter
+layout are unchanged.
 
 ### D-19 Generator preview — viewport-only, never document state
 
@@ -435,7 +439,9 @@ with the plugin.
 sidebar section keeps it discoverable without a separate panel or consent
 step.
 
-**Status.** Agreed 2026-12-01.
+**Status.** Agreed 2026-12-01. D-29 later moves this section from the
+editor iframe into the shell's secondary side panel; the compact section
+itself is unchanged.
 
 ### D-28 Preview stage — ground plane and shadow-casting key light
 
@@ -460,6 +466,43 @@ kilometre-scale models.
 workflow 46661582127; no permission, manifest, document, save or consent
 changes.
 
+### D-29 Inspector UI — shell-owned secondary side panel
+
+**Decision.** All inspector UI moves out of the editor iframe into one
+plugin panel contributed at `location: "secondary"` (`id: "structure"`,
+entry `panel.html`). The glTF file editor declares `companionPanels:
+["structure"]`, so the shell reveals the panel with the active glTF tab.
+The editor keeps the viewport, notices and the full save/document path; the
+panel is a view frame with no file writes or dirty state.
+
+The editor publishes serialisable snapshots on `local/gltf-panel-state`;
+the panel sends targeted intents on `local/gltf-panel`. Every message names
+the editor `instanceId`, snapshots carry a monotonic revision plus a
+document revision, and the panel follows `activeEditor`/`editor/active` so
+one panel tracks whichever glTF tab is active. Explorer groups remain
+lazy: the panel requests a group's entries only when it expands. A picker
+runs in the panel because the shell requires the requesting frame to own
+focus (C11), then the editor reads the selected path. Generator and AO
+actions are commands to the editor, which remains the only writer.
+
+This requires the Exo view client, panel registration and active-editor
+context: vendored SDK `1.11.0` and shell `>=0.11.0` (the latter also covers
+`companionPanels` on a file editor). Permissions, globs, editor rendering
+and the save path are unchanged. Panels and companion bindings are excluded
+from the consent fingerprint, so existing users are not re-prompted; shells
+older than `0.11.0` report `incompatible-engine` instead.
+
+**Rationale.** The in-frame sidebar duplicated shell chrome, made the
+viewport narrower, and could not follow the active tab when several assets
+were open. A shell panel gets the workbench layout, theme, width and
+persistence for free, and leaves the editor frame responsible only for the
+3D surface and the document.
+
+**Status.** Agreed 2026-12-01 (owner request). Implemented in the
+`exo-side-panel` change with the vendored SDK refreshed unmodified to
+`1.11.0`; unit/build gates and the full Playwright suite pass against the
+deployed shell `0.13.0`. Release `0.5.0` is pending deployment.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -476,6 +519,15 @@ changes.
   dependency.
 
 ## Change log
+
+- 2026-12-01 (3) Shell side panel: moved the Structure, Inspector, Reference
+  repairs, Ambient occlusion and TENON generator UI out of the editor iframe
+  into a `secondary` Exo panel auto-revealed with the active glTF editor.
+  Added the SDK `1.11.0` view client, editor/panel local-event snapshots and
+  intents, active-editor following and lazy group loading. D-29 records the
+  decision; the `exo-side-panel` change carries the spec delta. Permissions
+  and save/consent behavior are unchanged; the engine floor rises to
+  `>=0.11.0`. Plugin `0.5.0`.
 
 - 2026-12-01 (2) Preview stage: added a theme-aware ground plane and a
   shadow-casting directional key light with asset-scaled shadow bounds,

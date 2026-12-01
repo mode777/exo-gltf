@@ -17,6 +17,8 @@ import {
 
 export type TenonSourceKind = 'inline' | 'url' | 'none'
 
+export type GeneratorInstanceView = Omit<GeneratorInstance, 'node'>
+
 export interface GeneratorInstance {
   node: Node
   nodeIndex: number
@@ -83,9 +85,9 @@ export function collectGenerators(document: Document): GeneratorInstance[] {
   return instances
 }
 
-export function generatorForNode(
-  generators: readonly GeneratorInstance[],
+export function generatorForNode<T extends GeneratorInstanceView>(
+  generators: readonly T[],
   nodeIndex: number,
-): GeneratorInstance | null {
+): T | null {
   return generators.find((generator) => generator.nodeIndex === nodeIndex) ?? null
 }

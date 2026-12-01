@@ -1,8 +1,9 @@
 # exo-gltf plugin
 
 The Exo editor plugin that opens glTF (`.gltf`) and binary glTF (`.glb`)
-files with a 3D preview. Part of the `exo-gltf` repository; decisions live
-in [`../docs/decisions.md`](../docs/decisions.md) and the milestone plan in
+files with a 3D preview and a shell-owned Structure side panel. Part of the
+`exo-gltf` repository; decisions live in
+[`../docs/decisions.md`](../docs/decisions.md) and the milestone plan in
 [`../docs/roadmap.md`](../docs/roadmap.md).
 
 Built only with the vendored `@exo/plugin-sdk`; every protocol concern
@@ -43,11 +44,27 @@ models both get contact shadows. Renderer shadow maps use
 `PCFSoftShadowMap` at 2048². The stage is preview-only: it is not part of the
 document, explorer or saved file (D-28).
 
+## Shell side panel
+
+The inspector UI is a shell-owned `secondary` Exo panel (`structure`,
+`panel.html`) bound to the glTF editor with `companionPanels`. The editor
+iframe contains only the viewport, notices and hint. The panel follows the
+active glTF tab, keeps the explorer, inspector, repairs, AO and generator UI,
+and exchanges serialisable snapshots and targeted intents with the editor over
+plugin-local events. It has no save or dirty API; the editor remains the only
+document writer. The panel opens the workspace picker (the shell requires the
+requesting frame to own focus) and the editor reads the selected path.
+
+The manifest requires shell `>=0.11.0`; the vendored SDK is unmodified
+`1.11.0`. Existing permissions are unchanged and panels are excluded from the
+consent fingerprint.
+
 ## TENON_generator preview
 
 The plugin recognises the draft `TENON_generator` node extension (D-15 to
 D-19). A generator-bearing file opens normally, keeps its payload on save,
-and exposes a full-height parameter panel. The first preview requires
+and switches the Structure side panel to a parameter view filled to the panel
+height. The first preview requires
 explicit consent; the host then fetches or reads the source, verifies the
 declared SHA-256 and runs it only in a fresh opaque-origin iframe. The
 sandbox uses the vendored three.js `0.180.0` runtime under
@@ -64,7 +81,7 @@ covers the deployed-shell panel flow and a real Polyfork source when
 
 ## Ambient-occlusion bake
 
-The sidebar's **Ambient occlusion** section bakes AO with
+The side panel's **Ambient occlusion** section bakes AO with
 `lightmap-studio@0.2.0` (xatlas unwrap + WebGL2 lightmapper). `draft`,
 `preview` and `final` select the studio quality profile; the bake uses a
 1024² atlas (512² for draft), 8-texel chart padding and one bounce against a

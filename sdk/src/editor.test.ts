@@ -26,12 +26,20 @@ function init(overrides: Partial<EditorInit> = {}): EditorInit {
       mtime: 1000,
       version: 'v1',
     },
+    editor: null,
     capabilities: {
       read: true,
       write: true,
       requestFiles: true,
       filePicker: true,
+      createFile: true,
       directoryListing: true,
+      localEvents: true,
+      openFile: true,
+      openView: true,
+      requestPanel: true,
+      commands: true,
+      editorContext: true,
     },
     limits: { maxFileSize: 10 * 1024 * 1024, maxRequestBytes: 16 * 1024 * 1024 },
     ...overrides,
@@ -66,10 +74,40 @@ describe('editor client', () => {
       write: true,
       requestFiles: true,
       filePicker: true,
+      createFile: true,
       directoryListing: true,
+      localEvents: true,
+      openFile: true,
+      openView: true,
+      requestPanel: true,
+      commands: true,
+      editorContext: true,
     })
     expect(editor.settings).toEqual({ 'template.greeting': 'hello' })
     expect(transport.posted.filter((item) => item.type === 'plugin/request-file')).toHaveLength(0)
+  })
+
+  it('exposes the editor instance id and degrades to null', async () => {
+    const current = await connect(init({ editor: { instanceId: 'editor-1' } }))
+    expect(current.editor.instanceId).toBe('editor-1')
+
+    const older = await connect(init({ editor: null }))
+    expect(older.editor.instanceId).toBeNull()
+  })
+
+  it('rejects a malformed editor instance block', async () => {
+    const transport = new FakePluginTransport({
+      hostOrigin: SHELL_ORIGIN,
+      sessionId: SESSION_ID,
+      mode: 'editor',
+    })
+    const promise = connectPlugin({ transport })
+    transport.emit({
+      exo: 1,
+      type: 'shell/init',
+      payload: init({ editor: { instanceId: 1 } as never }),
+    })
+    await expect(promise).rejects.toMatchObject({ code: 'protocol-violation' })
   })
 
   it('reads text and binary content by correlated id', async () => {
@@ -157,6 +195,47 @@ describe('editor client', () => {
     const posted = transport.posted.length
     editor.requestSave()
     expect(transport.posted).toHaveLength(posted)
+  })
+
+  it('delivers id-less undo and redo intents without sending anything', async () => {
+    const { transport, editor } = await connect()
+    const calls: string[] = []
+    const offFirst = editor.onUndoRequest(() => calls.push('undo-1'))
+    const offSecond = editor.onUndoRequest(() => calls.push('undo-2'))
+    editor.onRedoRequest(() => calls.push('redo'))
+    const posted = transport.posted.length
+
+    transport.emit({ exo: 1, type: 'shell/undo' })
+    expect(calls).toEqual(['undo-1', 'undo-2'])
+    transport.emit({ exo: 1, type: 'shell/redo' })
+    expect(calls).toEqual(['undo-1', 'undo-2', 'redo'])
+    expect(transport.posted).toHaveLength(posted)
+
+    offFirst()
+    offSecond()
+    transport.emit({ exo: 1, type: 'shell/undo' })
+    expect(calls).toEqual(['undo-1', 'undo-2', 'redo'])
+  })
+
+  it('contains history listener errors, ignores a missing listener and stops after close', async () => {
+    const bare = await connect()
+    const before = bare.transport.posted.length
+    bare.transport.emit({ exo: 1, type: 'shell/undo' })
+    bare.transport.emit({ exo: 1, type: 'shell/redo' })
+    expect(bare.transport.posted).toHaveLength(before)
+
+    const { transport, editor } = await connect()
+    const calls: string[] = []
+    editor.onUndoRequest(() => {
+      throw new Error('boom')
+    })
+    editor.onUndoRequest(() => calls.push('after'))
+    transport.emit({ exo: 1, type: 'shell/undo' })
+    expect(calls).toEqual(['after'])
+
+    editor.close()
+    transport.emit({ exo: 1, type: 'shell/redo' })
+    expect(calls).toEqual(['after'])
   })
 
   it('answers a save request and exposes the result', async () => {
@@ -331,6 +410,127 @@ describe('editor client', () => {
     expect(seen).toEqual([])
   })
 
+  it('publishes a local event and resolves from the acknowledgement', async () => {
+    const { transport, editor } = await connect()
+    const published = editor.publishLocal('local/state', { ready: true })
+    const id = postedId(transport, 'plugin/publish')
+    expect(transport.last('plugin/publish')?.payload).toEqual({
+      topic: 'local/state',
+      payload: { ready: true },
+    })
+    transport.emit({
+      exo: 1,
+      type: 'shell/published',
+      replyTo: id,
+      payload: { topic: 'local/state', seq: 7 },
+    })
+    await expect(published).resolves.toEqual({ topic: 'local/state', seq: 7 })
+  })
+
+  it('subscribes to a local topic and delivers from and payload unchanged', async () => {
+    const { transport, editor } = await connect()
+    const subscription = editor.subscribeLocal('local/state')
+    const subscribeId = postedId(transport, 'plugin/subscribe')
+    expect(transport.last('plugin/subscribe')?.payload).toEqual({ topic: 'local/state' })
+    transport.emit({
+      exo: 1,
+      type: 'shell/subscribed',
+      replyTo: subscribeId,
+      payload: { topic: 'local/state', seq: 2 },
+    })
+    await expect(subscription).resolves.toEqual({ topic: 'local/state', seq: 2 })
+
+    const seen: unknown[] = []
+    editor.onLocalEvent('local/state', (event) => seen.push(event))
+    editor.onLocalEvent('local/state', () => {
+      throw new Error('local listener')
+    })
+    transport.emit({
+      exo: 1,
+      type: 'shell/event',
+      payload: { topic: 'local/state', seq: 3, from: 'frame-a', payload: { n: 1 } },
+    })
+    expect(seen).toEqual([{ topic: 'local/state', seq: 3, from: 'frame-a', payload: { n: 1 } }])
+
+    editor.unsubscribe('local/state')
+    expect(transport.last('plugin/unsubscribe')?.payload).toEqual({ topic: 'local/state' })
+    transport.emit({
+      exo: 1,
+      type: 'shell/event',
+      payload: { topic: 'local/state', seq: 4, from: 'frame-b', payload: { n: 2 } },
+    })
+    expect(seen).toHaveLength(1)
+  })
+
+  it('preflights local support, permission, topic form and size without sending', async () => {
+    const old = await connect({
+      capabilities: {
+        read: true,
+        write: true,
+        requestFiles: true,
+        filePicker: true,
+        createFile: true,
+        directoryListing: true,
+        localEvents: false,
+        openFile: true,
+        openView: true,
+        requestPanel: true,
+        commands: true,
+        editorContext: true,
+      },
+    })
+    await expect(old.editor.publishLocal('local/state', {})).rejects.toMatchObject({
+      code: 'unsupported-message',
+    })
+    expect(old.transport.posted.filter((item) => item.type === 'plugin/publish')).toHaveLength(0)
+    expect(old.editor.capabilities.localEvents).toBe(false)
+
+    const denied = await connect({ permissions: ['workspace:read'] })
+    await expect(denied.editor.publishLocal('local/state', {})).rejects.toMatchObject({
+      code: 'permission-denied',
+    })
+    await expect(denied.editor.subscribeLocal('local/state')).rejects.toMatchObject({
+      code: 'permission-denied',
+    })
+
+    const { transport, editor } = await connect()
+    await expect(editor.publishLocal('theme/changed', {})).rejects.toMatchObject({
+      code: 'permission-denied',
+    })
+    for (const topic of ['local/', 'local/State', 'local/a/b']) {
+      await expect(editor.subscribeLocal(topic as 'local/state')).rejects.toMatchObject({
+        code: 'unsupported-topic',
+      })
+    }
+    await expect(editor.publishLocal('local/state', 'x'.repeat(1024 * 1024))).rejects.toMatchObject(
+      { code: 'too-large' },
+    )
+    expect(transport.posted.filter((item) => item.type === 'plugin/publish')).toHaveLength(0)
+    expect(transport.posted.filter((item) => item.type === 'plugin/subscribe')).toHaveLength(0)
+  })
+
+  it('rejects pending local calls on disposal', async () => {
+    const { transport, editor } = await connect()
+    const publish = editor.publishLocal('local/state', {})
+    const subscribe = editor.subscribeLocal('local/state')
+    transport.emit({ exo: 1, type: 'shell/dispose', payload: { reason: 'closed' } })
+    await expect(publish).rejects.toMatchObject({ code: 'closed' })
+    await expect(subscribe).rejects.toMatchObject({ code: 'closed' })
+  })
+
+  it('rejects a malformed publish acknowledgement', async () => {
+    const { transport, editor } = await connect()
+    const pending = editor.publishLocal('local/state', {})
+    const id = postedId(transport, 'plugin/publish')
+    transport.emit({
+      exo: 1,
+      type: 'shell/published',
+      replyTo: id,
+      payload: { topic: 'theme/changed', seq: 1 },
+    })
+    await expect(pending).rejects.toMatchObject({ code: 'protocol-violation' })
+  })
+
   it('surfaces unsolicited errors without closing', async () => {
     const { transport, editor } = await connect()
     const errors: unknown[] = []
@@ -423,7 +623,14 @@ describe('editor client', () => {
         write: false,
         requestFiles: false,
         filePicker: true,
+        createFile: true,
         directoryListing: true,
+        localEvents: true,
+        openFile: true,
+        openView: true,
+        requestPanel: true,
+        commands: true,
+        editorContext: true,
       },
     })
     await expect(denied.editor.requestFiles()).rejects.toMatchObject({ code: 'permission-denied' })
@@ -512,7 +719,14 @@ describe('editor client', () => {
         write: true,
         requestFiles: true,
         filePicker: true,
+        createFile: true,
         directoryListing: false,
+        localEvents: true,
+        openFile: true,
+        openView: true,
+        requestPanel: true,
+        commands: true,
+        editorContext: true,
       },
     })
     await expect(old.editor.listDirectory('/')).rejects.toMatchObject({

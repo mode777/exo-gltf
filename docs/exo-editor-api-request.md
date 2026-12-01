@@ -278,8 +278,9 @@ implemented as proposed.
 - The picker adds no permission. Listing requires adding `workspace:list`
   to the manifest, which changes the consent fingerprint and **re-prompts
   every user** (D-08 / C10 in `docs/decisions.md`).
-- The SDK vendored in this repository is `1.1.0`; it must be refreshed
-  unmodified to upstream `1.3.0` before M3 uses either helper (D-13).
+- This request was written when the vendored SDK was `1.1.0`; it was
+  refreshed unmodified to `1.3.0` for M3 and again to `1.11.0` for the
+  shell side panel (D-13, D-29).
 
 Contract references:
 

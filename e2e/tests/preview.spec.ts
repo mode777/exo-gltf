@@ -33,6 +33,7 @@ declare global {
 const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
 const fakeFsaSource = readFileSync(join(repoRoot, 'e2e', 'fake-fsa.js'), 'utf8')
 const iframeSelector = 'iframe[title="glTF editor"]'
+const panelIframeSelector = 'iframe[title^="Structure"]'
 
 const deployed = process.env.EXO_EXPECT_DEPLOYED === '1'
 
@@ -42,7 +43,7 @@ async function waitForDeployedBuild(): Promise<void> {
   if (!manifestUrl) throw new Error('EXO_EXPECT_DEPLOYED requires EXO_MANIFEST_URL')
   const pluginBase = manifestUrl.replace(/\/exo-manifest\.json$/, '')
 
-  const expectedAssets = ['plugin.html', 'editor.html'].map((page) => {
+  const expectedAssets = ['plugin.html', 'editor.html', 'panel.html'].map((page) => {
     const html = readFileSync(join(repoRoot, 'plugin', 'dist', page), 'utf8')
     const match = html.match(/assets\/[a-z]+-[^"]+\.js/)
     if (!match) throw new Error(`Local plugin/dist/${page} has no hashed script asset.`)
@@ -192,6 +193,12 @@ async function openFixture(page: Page, path: string): Promise<FrameLocator> {
   return openWithPhase(page, path, 'ready')
 }
 
+async function openPanel(page: Page): Promise<FrameLocator> {
+  const frame = page.frameLocator(panelIframeSelector)
+  await expect(frame.locator('.panel-app')).toBeVisible({ timeout: 30_000 })
+  return frame
+}
+
 function explorerGroup(frame: FrameLocator, id: string) {
   return frame.locator(`li[role="treeitem"][data-group="${id}"]`)
 }
@@ -214,12 +221,12 @@ async function expandGroup(frame: FrameLocator, id: string): Promise<void> {
 
 async function relinkViaPicker(
   page: Page,
-  frame: FrameLocator,
+  panel: FrameLocator,
   uri: string,
   directory: string,
   fileName: string,
 ): Promise<void> {
-  await frame.locator(`[data-repair-uri="${uri}"] [data-action="relink"]`).click()
+  await panel.locator(`[data-repair-uri="${uri}"] [data-action="relink"]`).click()
   const dialog = page.getByRole('dialog', { name: 'Select workspace files' })
   await expect(dialog).toBeVisible({ timeout: 20_000 })
   if (directory) {
@@ -245,6 +252,7 @@ test('external references, pass-through save, external change, delete and dispos
     'box-textured/CesiumLogoFlat.png',
   ])
   const frame = await openFixture(page, documentPath)
+  const panel = await openPanel(page)
 
   // The visible-frame editor actually rendered.
   await expect(frame.locator('canvas')).toBeVisible()
@@ -260,25 +268,25 @@ test('external references, pass-through save, external change, delete and dispos
   )
 
   await test.step('structure explorer and inspector', async () => {
-    await expect(frame.getByRole('tree', { name: 'Document structure' })).toBeVisible()
-    await expectGroupCount(frame, 'scenes', 1)
-    await expectGroupCount(frame, 'nodes', 2)
-    await expectGroupCount(frame, 'meshes', 1)
-    await expectGroupCount(frame, 'materials', 1)
-    await expectGroupCount(frame, 'textures', 1)
-    await expectGroupCount(frame, 'resources', 2)
+    await expect(panel.getByRole('tree', { name: 'Document structure' })).toBeVisible()
+    await expectGroupCount(panel, 'scenes', 1)
+    await expectGroupCount(panel, 'nodes', 2)
+    await expectGroupCount(panel, 'meshes', 1)
+    await expectGroupCount(panel, 'materials', 1)
+    await expectGroupCount(panel, 'textures', 1)
+    await expectGroupCount(panel, 'resources', 2)
 
     // Groups are collapsed until the user expands them.
-    await expect(frame.locator('[data-entry-id^="nodes:"]')).toHaveCount(0)
-    await expandGroup(frame, 'nodes')
-    await expect(frame.locator('[data-entry-id^="nodes:"]')).toHaveCount(2)
+    await expect(panel.locator('[data-entry-id^="nodes:"]')).toHaveCount(0)
+    await expandGroup(panel, 'nodes')
+    await expect(panel.locator('[data-entry-id^="nodes:"]')).toHaveCount(2)
 
-    await explorerEntry(frame, 'nodes:1').locator('.tree-row').click()
-    await expect(explorerEntry(frame, 'nodes:1')).toHaveAttribute('aria-selected', 'true')
-    await expect(inspectorValue(frame, 'Kind')).toHaveText('node')
-    await expect(inspectorValue(frame, 'Name')).toHaveText('Node 1')
-    await expect(inspectorValue(frame, 'Children')).toHaveText('0')
-    await expect(inspectorValue(frame, 'Mesh')).toHaveText('#0 Mesh')
+    await explorerEntry(panel, 'nodes:1').locator('.tree-row').click()
+    await expect(explorerEntry(panel, 'nodes:1')).toHaveAttribute('aria-selected', 'true')
+    await expect(inspectorValue(panel, 'Kind')).toHaveText('node')
+    await expect(inspectorValue(panel, 'Name')).toHaveText('Node 1')
+    await expect(inspectorValue(panel, 'Children')).toHaveText('0')
+    await expect(inspectorValue(panel, 'Mesh')).toHaveText('#0 Mesh')
     await expect(frame.locator('canvas')).toBeVisible()
     await expect(frame.locator('.notice-error')).toHaveCount(0)
   })
@@ -319,10 +327,10 @@ test('external references, pass-through save, external change, delete and dispos
     await expect(frame.locator('.app')).toHaveAttribute('data-phase', 'ready')
 
     // The new structure is shown, expansion reset, and the old selection gone.
-    await expectGroupCount(frame, 'nodes', 3)
-    await expect(explorerGroup(frame, 'nodes')).toHaveAttribute('aria-expanded', 'false')
-    await expect(frame.locator('.inspector-body')).toHaveCount(0)
-    await expect(frame.locator('.inspector')).toContainText('Select an entry')
+    await expectGroupCount(panel, 'nodes', 3)
+    await expect(explorerGroup(panel, 'nodes')).toHaveAttribute('aria-expanded', 'false')
+    await expect(panel.locator('.inspector-body')).toHaveCount(0)
+    await expect(panel.locator('.inspector')).toContainText('Select an entry')
   })
 
   await test.step('tab close disposes the handler', async () => {
@@ -332,10 +340,11 @@ test('external references, pass-through save, external change, delete and dispos
 
   await test.step('reopening builds a fresh explorer', async () => {
     await openFixture(page, documentPath)
+    const reopenedPanel = await openPanel(page)
     await expect(frame.locator('canvas')).toBeVisible()
-    await expectGroupCount(frame, 'nodes', 3)
-    await expect(explorerGroup(frame, 'nodes')).toHaveAttribute('aria-expanded', 'false')
-    await expect(frame.locator('.inspector-body')).toHaveCount(0)
+    await expectGroupCount(reopenedPanel, 'nodes', 3)
+    await expect(explorerGroup(reopenedPanel, 'nodes')).toHaveAttribute('aria-expanded', 'false')
+    await expect(reopenedPanel.locator('.inspector-body')).toHaveCount(0)
   })
 
   await test.step('external delete notice', async () => {
@@ -359,14 +368,16 @@ test('texture selection shows the external URI and status', async ({ page }) => 
     'box-textured/CesiumLogoFlat.png',
   ])
   const frame = await openFixture(page, 'box-textured/BoxTextured.gltf')
+  const panel = await openPanel(page)
 
-  await expandGroup(frame, 'textures')
-  await explorerEntry(frame, 'textures:0').locator('.tree-row').click()
-  await expect(explorerEntry(frame, 'textures:0')).toHaveAttribute('aria-selected', 'true')
-  await expect(inspectorValue(frame, 'Kind')).toHaveText('texture')
-  await expect(inspectorValue(frame, 'URI')).toHaveText('CesiumLogoFlat.png')
-  await expect(inspectorValue(frame, 'Status')).toHaveText('resolved')
-  await expect(frame.locator('.status-resolved')).toBeVisible()
+  await expandGroup(panel, 'textures')
+  await explorerEntry(panel, 'textures:0').locator('.tree-row').click()
+  await expect(explorerEntry(panel, 'textures:0')).toHaveAttribute('aria-selected', 'true')
+  await expect(inspectorValue(panel, 'Kind')).toHaveText('texture')
+  await expect(inspectorValue(panel, 'URI')).toHaveText('CesiumLogoFlat.png')
+  await expect(inspectorValue(panel, 'Status')).toHaveText('resolved')
+  await expect(panel.locator('.status-resolved')).toBeVisible()
+  await expect(frame.locator('canvas')).toBeVisible()
 })
 
 test('self-contained GLB renders', async ({ page }) => {
@@ -407,38 +418,40 @@ test('missing texture renders a placeholder and is flagged in the explorer', asy
     'box-missing-texture/BoxTextured0.bin',
   ])
   const frame = await openFixture(page, 'box-missing-texture/BoxTextured.gltf')
+  const panel = await openPanel(page)
   await expect(frame.locator('canvas')).toBeVisible()
   await expect(frame.locator('.notice-warning')).toContainText('missing.png')
 
-  await expectGroupCount(frame, 'resources', 2)
-  await expect(explorerGroup(frame, 'resources').locator('.badge-missing')).toHaveCount(1)
-  await expandGroup(frame, 'resources')
-  const missing = explorerEntry(frame, 'resources:1')
+  await expectGroupCount(panel, 'resources', 2)
+  await expect(explorerGroup(panel, 'resources').locator('.badge-missing')).toHaveCount(1)
+  await expandGroup(panel, 'resources')
+  const missing = explorerEntry(panel, 'resources:1')
   await expect(missing.locator('.tree-name')).toHaveText('missing.png')
   await expect(missing.locator('.tree-detail')).toHaveText('image · missing')
   await expect(missing.locator('.badge-missing')).toBeVisible()
   await missing.locator('.tree-row').click()
-  await expect(inspectorValue(frame, 'Kind')).toHaveText('resource')
-  await expect(inspectorValue(frame, 'Resource')).toHaveText('image')
-  await expect(inspectorValue(frame, 'URI')).toHaveText('missing.png')
-  await expect(inspectorValue(frame, 'Status')).toHaveText('missing')
-  await expect(frame.locator('.status-missing')).toBeVisible()
+  await expect(inspectorValue(panel, 'Kind')).toHaveText('resource')
+  await expect(inspectorValue(panel, 'Resource')).toHaveText('image')
+  await expect(inspectorValue(panel, 'URI')).toHaveText('missing.png')
+  await expect(inspectorValue(panel, 'Status')).toHaveText('missing')
+  await expect(panel.locator('.status-missing')).toBeVisible()
 })
 
 test('missing buffer blocks the scene while the structure stays browsable', async ({ page }) => {
   await bootstrap(page, ['missing-buffer/scene.gltf'])
   const frame = await openWithPhase(page, 'missing-buffer/scene.gltf', 'error')
+  const panel = await openPanel(page)
   await expect(frame.locator('.notice-error')).toContainText('missing.bin', { timeout: 60_000 })
   await expect(frame.locator('canvas')).toHaveCount(0)
 
-  await expectGroupCount(frame, 'scenes', 1)
-  await expectGroupCount(frame, 'resources', 1)
-  await expandGroup(frame, 'resources')
-  const missing = explorerEntry(frame, 'resources:0')
+  await expectGroupCount(panel, 'scenes', 1)
+  await expectGroupCount(panel, 'resources', 1)
+  await expandGroup(panel, 'resources')
+  const missing = explorerEntry(panel, 'resources:0')
   await expect(missing.locator('.tree-name')).toHaveText('missing.bin')
   await expect(missing.locator('.badge-missing')).toBeVisible()
   await missing.locator('.tree-row').click()
-  await expect(inspectorValue(frame, 'Status')).toHaveText('missing')
+  await expect(inspectorValue(panel, 'Status')).toHaveText('missing')
 })
 
 test('relink repairs missing references, saves and reopens', async ({ page }) => {
@@ -450,18 +463,19 @@ test('relink repairs missing references, saves and reopens', async ({ page }) =>
     'relink/assets/Box #1.png',
   ])
   const frame = await openWithPhase(page, documentPath, 'error')
+  const panel = await openPanel(page)
   const saveTimes: number[] = []
   page.on('console', (message) => {
     const match = message.text().match(/EXO_GLTF_SAVE_MS (\d+)/)
     if (match) saveTimes.push(Number(match[1]))
   })
-  await expect(frame.locator('.repairs')).toContainText('missing.bin')
-  await expect(frame.locator('.repairs')).toContainText('missing.png')
+  await expect(panel.locator('.repairs')).toContainText('missing.bin')
+  await expect(panel.locator('.repairs')).toContainText('missing.png')
 
   await test.step('relink the buffer and the texture', async () => {
-    await relinkViaPicker(page, frame, 'missing.bin', 'assets', 'BoxTextured0.bin')
+    await relinkViaPicker(page, panel, 'missing.bin', 'assets', 'BoxTextured0.bin')
     await expect(frame.locator('.app')).toHaveAttribute('data-phase', 'ready', { timeout: 30_000 })
-    await expect(frame.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
+    await expect(panel.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
       'data-status',
       'resolved',
     )
@@ -470,20 +484,20 @@ test('relink repairs missing references, saves and reopens', async ({ page }) =>
 
     // Revert restores the original state and clears dirty; relinking again
     // re-applies the repair.
-    await frame.locator('[data-repair-uri="missing.bin"] [data-action="revert"]').click()
-    await expect(frame.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
+    await panel.locator('[data-repair-uri="missing.bin"] [data-action="revert"]').click()
+    await expect(panel.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
       'data-status',
       'missing',
     )
     await expect(page.locator('.tab-close.is-dirty')).toHaveCount(0)
     await expect(frame.locator('.app')).toHaveAttribute('data-phase', 'error')
 
-    await relinkViaPicker(page, frame, 'missing.bin', 'assets', 'BoxTextured0.bin')
+    await relinkViaPicker(page, panel, 'missing.bin', 'assets', 'BoxTextured0.bin')
     await expect(frame.locator('.app')).toHaveAttribute('data-phase', 'ready', { timeout: 30_000 })
     await expect(page.locator('.tab-close.is-dirty')).toHaveCount(1)
 
-    await relinkViaPicker(page, frame, 'missing.png', 'assets', 'CesiumLogoFlat.png')
-    await expect(frame.locator('[data-repair-uri="missing.png"]')).toHaveAttribute(
+    await relinkViaPicker(page, panel, 'missing.png', 'assets', 'CesiumLogoFlat.png')
+    await expect(panel.locator('[data-repair-uri="missing.png"]')).toHaveAttribute(
       'data-status',
       'resolved',
     )
@@ -520,12 +534,13 @@ test('relink repairs missing references, saves and reopens', async ({ page }) =>
     await page.locator('.tab-close').first().click()
     await expect(page.locator(iframeSelector)).toHaveCount(0, { timeout: 15_000 })
     const reopened = await openFixture(page, documentPath)
+    const reopenedPanel = await openPanel(page)
     await expect(reopened.locator('canvas')).toBeVisible()
-    await expect(reopened.locator('.repairs')).toHaveCount(0)
-    await expectGroupCount(reopened, 'resources', 2)
-    await expandGroup(reopened, 'resources')
-    await expect(reopened.locator('[data-entry-id="resources:0"]')).toContainText('resolved')
-    await expect(reopened.locator('[data-entry-id="resources:1"]')).toContainText('resolved')
+    await expect(reopenedPanel.locator('.repairs')).toHaveCount(0)
+    await expectGroupCount(reopenedPanel, 'resources', 2)
+    await expandGroup(reopenedPanel, 'resources')
+    await expect(reopenedPanel.locator('[data-entry-id="resources:0"]')).toContainText('resolved')
+    await expect(reopenedPanel.locator('[data-entry-id="resources:1"]')).toContainText('resolved')
   })
 })
 
@@ -537,8 +552,9 @@ test('external change while dirty keeps repairs until explicit reload', async ({
     'relink/assets/CesiumLogoFlat.png',
   ])
   const frame = await openWithPhase(page, documentPath, 'error')
+  const panel = await openPanel(page)
 
-  await relinkViaPicker(page, frame, 'missing.bin', 'assets', 'BoxTextured0.bin')
+  await relinkViaPicker(page, panel, 'missing.bin', 'assets', 'BoxTextured0.bin')
   await expect(frame.locator('.app')).toHaveAttribute('data-phase', 'ready', { timeout: 30_000 })
   await expect(page.locator('.tab-close.is-dirty')).toHaveCount(1)
 
@@ -557,7 +573,7 @@ test('external change while dirty keeps repairs until explicit reload', async ({
   const notice = frame.locator('.notice', { hasText: 'The file changed on disk' })
   await expect(notice).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.tab-close.is-dirty')).toHaveCount(1)
-  await expect(frame.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
+  await expect(panel.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
     'data-status',
     'resolved',
   )
@@ -570,18 +586,18 @@ test('external change while dirty keeps repairs until explicit reload', async ({
     frame.locator('.notice-error', { hasText: 'Saving the file failed' }),
   ).toBeVisible({ timeout: 20_000 })
   await expect(page.locator('.tab-close.is-dirty')).toHaveCount(1)
-  await expect(frame.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
+  await expect(panel.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
     'data-status',
     'resolved',
   )
 
   await notice.locator('[data-notice-action="reload"]').click()
-  await expect(frame.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
+  await expect(panel.locator('[data-repair-uri="missing.bin"]')).toHaveAttribute(
     'data-status',
     'missing',
     { timeout: 30_000 },
   )
-  await expect(frame.locator('[data-repair-uri="missing.png"]')).toHaveAttribute(
+  await expect(panel.locator('[data-repair-uri="missing.png"]')).toHaveAttribute(
     'data-status',
     'missing',
   )
@@ -598,6 +614,30 @@ test('oversized file shows the too-large state', async ({ page }) => {
   await expect(frame.locator('canvas')).toHaveCount(0)
 })
 
+test('the side panel follows the active glTF tab', async ({ page }) => {
+  await bootstrap(page, [
+    'box-textured/BoxTextured.gltf',
+    'box-textured/BoxTextured0.bin',
+    'box-textured/CesiumLogoFlat.png',
+    'damaged-helmet/DamagedHelmet.glb',
+  ])
+
+  await openFixture(page, 'box-textured/BoxTextured.gltf')
+  const panel = await openPanel(page)
+  await expectGroupCount(panel, 'nodes', 2)
+
+  await openFile(page, 'damaged-helmet/DamagedHelmet.glb')
+  const active = page.frameLocator(`${iframeSelector}:visible`)
+  await expect(active.locator('.app')).toHaveAttribute('data-phase', 'ready', {
+    timeout: 60_000,
+  })
+  await expectGroupCount(panel, 'nodes', 1)
+  await expect(panel.locator('.inspector')).toContainText('Select an entry')
+
+  await page.locator('.tab-title', { hasText: 'BoxTextured.gltf' }).click()
+  await expectGroupCount(panel, 'nodes', 2)
+})
+
 test('theme follows the shell', async ({ page }) => {
   await bootstrap(page, [
     'box-textured/BoxTextured.gltf',
@@ -605,6 +645,7 @@ test('theme follows the shell', async ({ page }) => {
     'box-textured/CesiumLogoFlat.png',
   ])
   const frame = await openFixture(page, 'box-textured/BoxTextured.gltf')
+  const panel = await openPanel(page)
   await expect(frame.locator('canvas')).toBeVisible()
 
   await page.locator('button[aria-label="Settings"]').click()
@@ -614,4 +655,5 @@ test('theme follows the shell', async ({ page }) => {
 
   await expect(page.getByText('Theme: light')).toBeVisible()
   await expect(frame.locator('html')).toHaveAttribute('data-theme', 'light')
+  await expect(panel.locator('html')).toHaveAttribute('data-theme', 'light')
 })

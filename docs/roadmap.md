@@ -210,6 +210,33 @@ Exit criteria: ground and contact shadows render for a GLB and a `.gltf` in
 dark and light themes; the unit/build gates pass; the deployed plugin
 reports version `0.4.0`.
 
+## Post-M5 — shell side panel
+
+**Status.** Implemented, unit/build verified and e2e-verified against the
+deployed shell on 2026-12-01; deployment as plugin `0.5.0` is pending.
+
+**Goal.** Make the inspector a real workbench surface instead of an `<aside>`
+inside the editor iframe.
+
+Scope:
+
+- Contribute a `secondary` panel (`structure`) and bind it to the glTF file
+  editor with `companionPanels` (D-29).
+- Move Structure, Inspector, Reference repairs, Ambient occlusion and the
+  TENON generator UI into the panel; the editor frame keeps the viewport,
+  notices and the save path.
+- Follow the active editor over `activeEditor`/`editor/active`; synchronise
+  serialisable snapshots and targeted intents over plugin-local topics;
+  load explorer groups lazily.
+- Open the workspace picker from the focused panel and let the editor read
+  the selected path.
+- Refresh the vendored SDK unmodified to `1.11.0`; raise `engines.exo` to
+  `>=0.11.0`. Permissions and consent are unchanged.
+
+Exit criteria: the shell reveals the panel with the active glTF tab; the
+explorer/inspector/repairs/AO/generator flows pass in the panel iframe; two
+glTF tabs switch correctly; the full unit/build/e2e gates pass.
+
 ## Verification strategy (all milestones)
 
 - Vitest unit tests for parsing/decision logic; curated CC0 Khronos

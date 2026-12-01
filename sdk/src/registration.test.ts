@@ -20,6 +20,7 @@ function init(): RegistrationInit {
     permissions: ['workspace:read', 'workspace:write'],
     locale: 'en',
     settings: {},
+    capabilities: { localEvents: true, newFiles: true, bottomPanel: true },
   }
 }
 
@@ -33,10 +34,14 @@ async function connect() {
   transport.emit({ exo: 1, type: 'shell/init', payload: init() })
   const connection = await promise
   if (connection.mode !== 'register') throw new Error('expected register mode')
-  return { transport, registration: connection.registration }
+  return { transport, registration: connection.registration, init: connection.init }
 }
 
 describe('registration client', () => {
+  it('exposes the bottomPanel registration capability', async () => {
+    const { init } = await connect()
+    expect(init.capabilities.bottomPanel).toBe(true)
+  })
   it('registers and completes once', async () => {
     const { transport, registration } = await connect()
     registration.register({ glob: '**/*.template.txt', entry: 'editor.html' })
@@ -53,7 +58,7 @@ describe('registration client', () => {
       type: 'shell/register-ack',
       payload: { accepted: ['**/*.template.txt'], rejected: [] },
     })
-    await expect(result).resolves.toEqual({
+    await expect(result).resolves.toMatchObject({
       accepted: ['**/*.template.txt'],
       rejected: [],
     })
@@ -61,6 +66,42 @@ describe('registration client', () => {
     expect(
       transport.posted.filter((item) => item.type === 'plugin/register-complete'),
     ).toHaveLength(1)
+  })
+
+  it('registers a command and exposes acceptedCommands, including an older ack', async () => {
+    const { transport, registration } = await connect()
+    registration.registerCommand('format')
+    expect(transport.last('plugin/register')?.payload).toEqual({ commands: ['format'] })
+    const result = registration.complete()
+    transport.emit({
+      exo: 1,
+      type: 'shell/register-ack',
+      payload: {
+        accepted: [],
+        acceptedCommands: ['format'],
+        rejected: [{ index: 0, kind: 'command', reason: 'target-not-registered' }],
+      },
+    })
+    await expect(result).resolves.toMatchObject({
+      acceptedCommands: ['format'],
+      rejected: [{ kind: 'command', reason: 'target-not-registered' }],
+    })
+  })
+
+  it('defaults acceptedCommands to empty on an older acknowledgement', async () => {
+    const { transport, registration } = await connect()
+    const result = registration.complete()
+    transport.emit({
+      exo: 1,
+      type: 'shell/register-ack',
+      payload: { accepted: ['**/*.template.txt'], rejected: [] },
+    })
+    await expect(result).resolves.toMatchObject({
+      accepted: ['**/*.template.txt'],
+      acceptedCommands: [],
+      acceptedPanels: [],
+      acceptedContentViews: [],
+    })
   })
 
   it('preserves accepted and rejected contributions', async () => {
@@ -74,9 +115,50 @@ describe('registration client', () => {
         rejected: [{ index: 1, reason: 'not-declared', message: 'not in the manifest' }],
       },
     })
-    await expect(result).resolves.toEqual({
+    await expect(result).resolves.toMatchObject({
       accepted: ['**/*.template.txt'],
       rejected: [{ index: 1, reason: 'not-declared', message: 'not in the manifest' }],
+    })
+  })
+
+  it('registers panels and content views and parses the additive ack', async () => {
+    const { transport, registration } = await connect()
+    registration.registerPanel('outline')
+    registration.registerContentView('tutorial')
+    expect(transport.posted.filter((item) => item.type === 'plugin/register')).toHaveLength(2)
+    const result = registration.complete()
+    transport.emit({
+      exo: 1,
+      type: 'shell/register-ack',
+      payload: {
+        accepted: [],
+        acceptedPanels: ['outline'],
+        acceptedContentViews: ['tutorial'],
+        rejected: [{ index: 0, kind: 'panel', reason: 'not-declared' }],
+      },
+    })
+    await expect(result).resolves.toEqual({
+      accepted: [],
+      acceptedPanels: ['outline'],
+      acceptedContentViews: ['tutorial'],
+      acceptedCommands: [],
+      acceptedNewFiles: [],
+      rejected: [{ index: 0, kind: 'panel', reason: 'not-declared' }],
+    })
+  })
+
+  it('defaults the additive view lists for an older shell', async () => {
+    const { transport, registration } = await connect()
+    const result = registration.complete()
+    transport.emit({
+      exo: 1,
+      type: 'shell/register-ack',
+      payload: { accepted: ['**/*.template.txt'], rejected: [] },
+    })
+    await expect(result).resolves.toMatchObject({
+      accepted: ['**/*.template.txt'],
+      acceptedPanels: [],
+      acceptedContentViews: [],
     })
   })
 
@@ -103,11 +185,56 @@ describe('registration client', () => {
         write: true,
         requestFiles: true,
         filePicker: true,
+        createFile: true,
         directoryListing: true,
+        localEvents: true,
       },
       limits: { maxFileSize: 1, maxRequestBytes: 1 },
     } as unknown as RegistrationInit
     expect(() => new RegistrationClient(gate, editorInit)).toThrow(/register-mode/)
+    expect(transport.posted).toHaveLength(0)
+    gate.close()
+  })
+})
+
+describe('new-file template registration', () => {
+  it('sends a template id and exposes acceptedNewFiles', async () => {
+    const { transport, registration } = await connect()
+    registration.registerNewFile('component')
+    expect(transport.last('plugin/register')?.payload).toEqual({ newFiles: ['component'] })
+
+    const pending = registration.complete()
+    const ack = transport.last('plugin/register-complete')
+    transport.emit({
+      exo: 1,
+      type: 'shell/register-ack',
+      replyTo: ack?.id,
+      payload: {
+        accepted: [],
+        acceptedPanels: [],
+        acceptedContentViews: [],
+        acceptedCommands: [],
+        acceptedNewFiles: ['component'],
+        rejected: [],
+      },
+    })
+    await expect(pending).resolves.toMatchObject({ acceptedNewFiles: ['component'] })
+  })
+
+  it('rejects registration when an older shell omits the support bit', () => {
+    const transport = new FakePluginTransport({
+      hostOrigin: SHELL_ORIGIN,
+      sessionId: SESSION_ID,
+      mode: 'register',
+    })
+    const gate = new MessageGate(transport)
+    const registration = new RegistrationClient(gate, {
+      ...init(),
+      capabilities: { localEvents: true, newFiles: false, bottomPanel: false },
+    })
+    expect(() => registration.registerNewFile('component')).toThrowError(
+      expect.objectContaining({ code: 'unsupported-message' }),
+    )
     expect(transport.posted).toHaveLength(0)
     gate.close()
   })

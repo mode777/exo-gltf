@@ -22,8 +22,9 @@ context: |
   document. Design around editor.limits and the 5 s save-response timeout;
   never hand-write postMessage - use the vendored SDK. The upstream API ask
   that unblocked M3 is resolved; docs/exo-editor-api-request.md section 8
-  records the shipped shape. The vendored SDK is 1.1.0 and must be
-  refreshed to 1.3.0 for M3.
+  records the shipped shape. The vendored SDK is 1.11.0 (unmodified) and
+  provides the view client, panel registration, active-editor context and
+  local events used by the shell side panel (D-29).
 
 # Per-artifact rules (optional)
 # Add custom rules for specific artifacts.

@@ -1,5 +1,6 @@
 import type { Document } from '@gltf-transform/core'
 import { effect } from '@preact/signals'
+import { payloadTooLarge } from '@exo/plugin-sdk'
 import { connectBrowserPlugin } from '@exo/plugin-sdk/browser'
 import {
   aoUvConflictReason,
@@ -13,44 +14,49 @@ import { aoPixels, encodeGrayscalePng } from './ao-png'
 import { bakeAo, disposeAoStudio, isAbortError } from './ao-studio'
 import {
   ao,
+  aoAvailability,
   resetAo,
-  setAoActions,
   setAoAvailability,
   setAoError,
   updateAo,
-  type AoQuality,
 } from './ao-ui'
 import {
   clearNotice,
   clearNotices,
   documentEditable,
-  mountApp,
+  mountStage,
   pushNotice,
-  selection,
   setDocumentCapabilities,
-  setExplorer,
-  setManualEntry,
   setPhase,
-  setPickerAvailable,
-  setRepair,
-  setRepairActions,
-  setRepairPending,
+  setStageActions,
+  ui,
+  unsupportedExtensions,
   viewportHost,
-} from './app'
+} from './stage'
+import {
+  bumpDocumentRevision,
+  documentPath,
+  documentRevision,
+  explorer,
+  repair,
+  setDocumentPath,
+  setExplorer,
+  setRepair,
+} from './editor-model'
 import { parseDocument } from './document'
 import { buildExplorerModel, focusNodeIndex } from './explorer-model'
 import { GlbParseError, readDocumentJson } from './glb'
 import {
   initialGeneratorState,
   generator,
-  setGeneratorActions,
+  generatorCatalog,
   setGeneratorCatalog,
   setGeneratorState,
   updateGeneratorState,
   type GeneratorActions,
   type GeneratorConsent,
 } from './generator-ui'
-import { collectGenerators, type GeneratorInstance } from './generators'
+import { collectGenerators, type GeneratorInstanceView } from './generators'
 import {
   noticeForAoBakeCancelled,
   noticeForAoBakeFailure,
@@ -75,7 +81,7 @@ import {
   relinkStatesEqual,
   type RelinkMap,
 } from './relink'
-import { RelinkError, pickReplacement, planRelink, planRevert } from './relink-workflow'
+import { RelinkError, planRelink, planRevert } from './relink-workflow'
 import {
   collectExternalReferences,
   prefetchReferences,
@@ -104,6 +110,17 @@ import { applyPreset, buildGeneratorInput, draftFromPayload, resetDraft, validat
 import { inspectTenonGlb, parseTenonPreview } from './tenon-output'
 import { runTenonGenerator } from './tenon-sandbox'
 import { clearTenonSourceCache, loadTenonSource } from './tenon-source'
+import {
+  isPanelRequest,
+  PANEL_REQUEST_TOPIC,
+  PANEL_STATE_TOPIC,
+  toPanelGenerator,
+  toPanelGeneratorState,
+  toPanelRepairItems,
+  type PanelCommand,
+  type PanelResponse,
+  type PanelSnapshot,
+} from './panel-protocol'
 import { createViewport, type ThemeName, type Viewport } from './viewport'
 import './styles.css'
 
@@ -132,9 +149,12 @@ async function main(): Promise<void> {
 
   const initialTheme = connection.init.theme
   applyTheme(initialTheme)
-  mountApp(root)
+  mountStage(root)
 
+  const editorId = editor.instanceId ?? ''
+  let panelRevision = 0
   let path = editor.file.path
+  setDocumentPath(path)
   let format: DocumentFormat = formatForFileName(editor.file.name)
   let sourceBytes: Uint8Array<ArrayBuffer> | null = null
   let baselineContent: SaveContent | null = null
@@ -169,6 +189,88 @@ async function main(): Promise<void> {
   let lastSaveBakeRevision: number | null = null
 
   const saveQueue = new SaveQueue(() => serializeCurrent())
+
+  function buildPanelSnapshot(): PanelSnapshot {
+    const model = explorer.value
+    panelRevision += 1
+    return {
+      editorId,
+      revision: panelRevision,
+      documentRevision: documentRevision.value,
+      path: documentPath.value,
+      phase: ui.value.phase,
+      documentEditable: documentEditable.value,
+      unsupportedExtensions: [...unsupportedExtensions.value],
+      explorer: model
+        ? {
+            isEmpty: model.isEmpty,
+            groups: model.groups.map((group) => ({
+              id: group.id,
+              label: group.label,
+              count: group.count,
+              ...(group.hasMissing ? { hasMissing: true } : {}),
+            })),
+          }
+        : null,
+      repairs: toPanelRepairItems(repair.value?.items ?? null),
+      ao: {
+        state: { ...ao.value },
+        availability: { ...aoAvailability.value },
+      },
+      generators: generatorCatalog.value.map(toPanelGenerator),
+      generator: toPanelGeneratorState(generator.value),
+      pickerAvailable: editor.capabilities.filePicker,
+    }
+  }
+
+  function sendPanelResponse(message: PanelResponse): void {
+    void editor.publishLocal(PANEL_STATE_TOPIC, message).catch((error) => {
+      if (errorCode(error) !== 'closed') {
+        console.debug('EXO_GLTF_PANEL_PUBLISH_FAILED', errorCode(error), errorMessage(error))
+      }
+    })
+  }
+
+  function publishSnapshot(snapshot: PanelSnapshot): void {
+    let message: PanelResponse = { type: 'panel-snapshot', editorId, snapshot }
+    if (payloadTooLarge(message)) {
+      const shortened: PanelSnapshot = {
+        ...snapshot,
+        generator: snapshot.generator
+          ? {
+              ...snapshot.generator,
+              sourceText: snapshot.generator.sourceText?.slice(0, 50_000) ?? null,
+              sourceTruncated: true,
+            }
+          : null,
+      }
+      message = { type: 'panel-snapshot', editorId, snapshot: shortened }
+    }
+    if (payloadTooLarge(message)) {
+      message = {
+        type: 'panel-snapshot',
+        editorId,
+        snapshot: {
+          ...snapshot,
+          generator: null,
+          generators: snapshot.generators.map((generator) => ({
+            ...generator,
+            payload: null,
+            issues: [],
+          })),
+        },
+      }
+    }
+    sendPanelResponse(message)
+  }
+
+  function publishPanelSnapshot(): void {
+    publishSnapshot(buildPanelSnapshot())
+  }
+
+  function panelCommandError(code: string, message: string): Error & { code: string } {
+    return Object.assign(new Error(message), { code })
+  }
 
   function sourceArrayBuffer(): ArrayBuffer {
     if (!sourceBytes) throw new Error('No document content is loaded.')
@@ -211,6 +313,7 @@ async function main(): Promise<void> {
     setDocumentCapabilities(false, [])
     setRepair(null)
     setExplorer(null)
+    bumpDocumentRevision()
     if (error instanceof GlbParseError) {
       pushNotice(noticeForInvalidDocument(error.message))
     } else {
@@ -247,12 +350,12 @@ async function main(): Promise<void> {
     return viewport
   }
 
-  function generatorApprovalKey(instance: GeneratorInstance): string | null {
+  function generatorApprovalKey(instance: GeneratorInstanceView): string | null {
     const sha256 = instance.payload?.generator?.sha256
     return typeof sha256 === 'string' ? `${instance.nodeIndex}:${sha256}` : null
   }
 
-  function generatorConsent(instance: GeneratorInstance): GeneratorConsent | null {
+  function generatorConsent(instance: GeneratorInstanceView): GeneratorConsent | null {
     const definition = instance.payload?.generator
     if (!definition) return null
     const inline = typeof definition.source === 'string'
@@ -345,7 +448,7 @@ async function main(): Promise<void> {
     }
   }
 
-  function setGeneratorError(instance: GeneratorInstance, code: string, title: string, detail: string): void {
+  function setGeneratorError(instance: GeneratorInstanceView, code: string, title: string, detail: string): void {
     updateGeneratorState({
       phase: 'error',
       consent: null,
@@ -561,6 +664,156 @@ async function main(): Promise<void> {
     }
   }
 
+  function commandRepairItem(originalUri: string): RepairItem {
+    const item = repair.value?.items.find((entry) => entry.originalUri === originalUri)
+    if (!item) throw panelCommandError('not-found', 'The reference is no longer present.')
+    return item
+  }
+
+  async function dispatchPanelCommand(command: PanelCommand): Promise<void> {
+    switch (command.kind) {
+      case 'relink':
+        await runRelink(commandRepairItem(command.originalUri), command.targetPath)
+        return
+      case 'revert':
+        await runRevert(commandRepairItem(command.originalUri))
+        return
+      case 'bake-ao':
+        if (aoRunning) throw panelCommandError('busy', 'An ambient-occlusion bake is already running.')
+        void bakeAmbientOcclusion()
+        return
+      case 'cancel-ao':
+        aoAbort?.abort()
+        return
+      case 'set-ao-quality':
+        updateAo({ quality: command.quality })
+        return
+      case 'open-generator': {
+        const instance = generatorCatalog.value.find(
+          (entry) => entry.nodeIndex === command.nodeIndex,
+        )
+        if (!instance) throw panelCommandError('not-found', 'The generator is no longer present.')
+        if (!generatorCommandActions) throw panelCommandError('internal', 'The generator actions are not ready.')
+        generatorCommandActions.open(instance)
+        return
+      }
+      case 'close-generator':
+        generatorCommandActions?.close()
+        return
+      case 'generator-value':
+        generatorCommandActions?.setValue(command.key, command.value)
+        return
+      case 'generator-preset':
+        generatorCommandActions?.applyPreset(command.name)
+        return
+      case 'generator-reset':
+        generatorCommandActions?.reset()
+        return
+      case 'generator-discard':
+        generatorCommandActions?.discard()
+        return
+      case 'generator-preview':
+        generatorCommandActions?.preview()
+        return
+      case 'generator-live':
+        generatorCommandActions?.setLive(command.live)
+        return
+      case 'generator-approve-consent':
+        generatorCommandActions?.approveConsent()
+        return
+      case 'generator-cancel-consent':
+        generatorCommandActions?.cancelConsent()
+        return
+      case 'generator-retry':
+        generatorCommandActions?.retry()
+        return
+    }
+  }
+
+  function handlePanelRequest(message: unknown): void {
+    if (!isPanelRequest(message) || message.editorId !== editorId) return
+    if (message.type === 'panel-hello') {
+      publishPanelSnapshot()
+      return
+    }
+    if (message.type === 'panel-select') {
+      const index = focusNodeIndex(message.entry)
+      if (index !== null) viewport?.focusNode(index)
+      return
+    }
+    if (message.type === 'panel-group-request') {
+      if (message.documentRevision !== documentRevision.value) {
+        sendPanelResponse({
+          type: 'panel-result',
+          editorId,
+          requestId: message.requestId,
+          ok: false,
+          code: 'stale',
+          message: 'The document changed before the group was requested.',
+        })
+        return
+      }
+      const group = explorer.value?.groups.find((entry) => entry.id === message.groupId)
+      if (!group) {
+        sendPanelResponse({
+          type: 'panel-result',
+          editorId,
+          requestId: message.requestId,
+          ok: false,
+          code: 'not-found',
+          message: 'The group is no longer present.',
+        })
+        return
+      }
+      try {
+        const response: PanelResponse = {
+          type: 'panel-group',
+          editorId,
+          requestId: message.requestId,
+          documentRevision: documentRevision.value,
+          groupId: group.id,
+          entries: group.getEntries(),
+        }
+        if (payloadTooLarge(response)) {
+          throw panelCommandError(
+            'too-large',
+            `The ${group.label} group is too large to show in the side panel.`,
+          )
+        }
+        sendPanelResponse(response)
+      } catch (error) {
+        sendPanelResponse({
+          type: 'panel-result',
+          editorId,
+          requestId: message.requestId,
+          ok: false,
+          code: 'internal',
+          message: errorMessage(error),
+        })
+      }
+      return
+    }
+    void dispatchPanelCommand(message.command)
+      .then(() => {
+        sendPanelResponse({
+          type: 'panel-result',
+          editorId,
+          requestId: message.requestId,
+          ok: true,
+        })
+      })
+      .catch((error) => {
+        sendPanelResponse({
+          type: 'panel-result',
+          editorId,
+          requestId: message.requestId,
+          ok: false,
+          code: errorCode(error),
+          message: errorMessage(error),
+        })
+      })
+  }
+
   function revokeRelinkUrls(): void {
     for (const url of relinkUrls) URL.revokeObjectURL(url)
     relinkUrls = []
@@ -749,6 +1002,7 @@ async function main(): Promise<void> {
       const generators = collectGenerators(model)
       setGeneratorCatalog(generators)
       setExplorer(buildExplorerModel(model, currentProbes(), generators))
+      bumpDocumentRevision()
       updateAo({
         phase: 'ready',
         progress: 1,
@@ -839,6 +1093,7 @@ async function main(): Promise<void> {
       setExplorer(null)
       pushNotice(noticeForStructureUnavailable(parsed.error))
     }
+    bumpDocumentRevision()
 
     clearNotices(
       (notice) =>
@@ -874,14 +1129,11 @@ async function main(): Promise<void> {
     setGeneratorCatalog(generators)
     setRepair(plan.repair)
     setExplorer(buildExplorerModel(plan.document, currentProbes(), generators))
+    bumpDocumentRevision()
     updateAoAvailability()
     updateNotices()
     syncDirty()
     void loadPreview()
-  }
-
-  function setPending(uri: string | null): void {
-    setRepairPending(uri)
   }
 
   function bakeBlocksRelink(): boolean {
@@ -917,105 +1169,97 @@ async function main(): Promise<void> {
     pushNotice(noticeForRelinkFailure(item.originalUri, path, code, errorMessage(error)))
   }
 
-  function startOperation(uri: string, task: () => Promise<void>, errorFor: (error: unknown) => void): Promise<void> {
+  async function runRelink(item: RepairItem, targetPath: string): Promise<void> {
+    if (disposed || pending !== null || !documentModel) {
+      throw panelCommandError('busy', 'The document is not ready or another read is in flight.')
+    }
+    if (bakeBlocksRelink()) {
+      throw panelCommandError('busy', 'Save or reload before changing references.')
+    }
     const running = (async () => {
-      setPending(uri)
-      try {
-        await task()
-      } catch (error) {
-        errorFor(error)
-      } finally {
-        applying = null
-        setPending(null)
-        pending = null
-      }
+      await commitRelink(item, targetPath)
     })()
     pending = running
     applying = running
-    return running
-  }
-
-  async function relink(item: RepairItem): Promise<void> {
-    if (disposed || pending !== null || !documentModel) return
-    if (bakeBlocksRelink()) return
-    if (!editor.capabilities.filePicker) {
-      setPickerAvailable(false)
-      setManualEntry(item.originalUri)
-      return
+    try {
+      await running
+    } catch (error) {
+      relinkFailure(item, error, targetPath)
+      throw error
+    } finally {
+      applying = null
+      pending = null
     }
-
-    let pickedPath: string | null = null
-    await startOperation(
-      item.originalUri,
-      async () => {
-        const picked = await pickReplacement(
-          { capabilities: editor.capabilities, requestFiles: (options) => editor.requestFiles(options) },
-          item.path.startsWith('/') ? item.path.slice(0, item.path.lastIndexOf('/')) || '/' : documentDir(),
-        )
-        if (picked.status === 'unsupported') {
-          setPickerAvailable(false)
-          setManualEntry(item.originalUri)
-          return
-        }
-        if (picked.status === 'cancelled') return
-        pickedPath = picked.path
-        await commitRelink(item, picked.path)
-      },
-      (error) => relinkFailure(item, error, pickedPath ?? ''),
-    )
   }
 
-  async function manualRelink(item: RepairItem, inputPath: string): Promise<void> {
-    if (disposed || pending !== null || !documentModel) return
-    if (bakeBlocksRelink()) return
-    await startOperation(
-      item.originalUri,
-      async () => {
-        await commitRelink(item, inputPath)
-        setManualEntry(null)
-      },
-      (error) => relinkFailure(item, error, inputPath),
-    )
+  async function runRevert(item: RepairItem): Promise<void> {
+    if (disposed || pending !== null || !documentModel) {
+      throw panelCommandError('busy', 'The document is not ready or another read is in flight.')
+    }
+    if (bakeBlocksRelink()) {
+      throw panelCommandError('busy', 'Save or reload before changing references.')
+    }
+    const running = (async () => {
+      const plan = await planRevert({
+        ...planContext(),
+        originalUri: item.originalUri,
+      })
+      applyPlan(plan)
+    })()
+    pending = running
+    applying = running
+    try {
+      await running
+    } catch (error) {
+      relinkFailure(item, error)
+      throw error
+    } finally {
+      applying = null
+      pending = null
+    }
   }
 
-  async function revert(item: RepairItem): Promise<void> {
-    if (disposed || pending !== null || !documentModel) return
-    if (bakeBlocksRelink()) return
-    await startOperation(
-      item.originalUri,
-      async () => {
-        const plan = await planRevert({
-          ...planContext(),
-          originalUri: item.originalUri,
-        })
-        applyPlan(plan)
-      },
-      (error) => relinkFailure(item, error),
-    )
-  }
+  let generatorCommandActions: GeneratorActions | null = null
 
-  // Node selection is the only spatial action; other kinds never move the camera.
-  const disposeSelectionEffect = effect(() => {
-    const index = focusNodeIndex(selection.value)
-    if (index !== null) viewport?.focusNode(index)
-  })
-
-  setRepairActions({
-    relink: (item) => void relink(item),
-    revert: (item) => void revert(item),
-    applyManual: (item, value) => void manualRelink(item, value),
-    runNoticeAction: (id) => {
+  setStageActions({
+    openGenerator(nodeIndex) {
+      const instance = generatorCatalog.value.find((entry) => entry.nodeIndex === nodeIndex)
+      if (!instance) return
+      generatorCommandActions?.open(instance)
+      void editor.requestPanel('structure', 'show').catch(() => undefined)
+    },
+    runNoticeAction(id) {
       if (id !== 'reload') return
       void reloadFromDisk().catch(reportReadError)
     },
   })
-  setGeneratorActions(generatorActions())
-  setAoActions({
-    bake: () => void bakeAmbientOcclusion(),
-    cancel: () => aoAbort?.abort(),
-    setQuality: (quality: AoQuality) => updateAo({ quality }),
-  })
-  setPickerAvailable(editor.capabilities.filePicker)
+  generatorCommandActions = generatorActions()
+
+  let stopPanelEffect: () => void = () => undefined
+  let stopPanelRequests: () => void = () => undefined
+  if (editor.capabilities.localEvents) {
+    stopPanelRequests = editor.onLocalEvent(PANEL_REQUEST_TOPIC, (event) => {
+      handlePanelRequest(event.payload)
+    })
+    stopPanelEffect = effect(() => {
+      publishSnapshot(buildPanelSnapshot())
+    })
+    void editor.subscribeLocal(PANEL_REQUEST_TOPIC).catch((error) => {
+      pushNotice({
+        id: 'panel-unavailable',
+        level: 'warning',
+        title: 'The shell side panel is unavailable',
+        detail: errorMessage(error),
+      })
+    })
+  } else {
+    pushNotice({
+      id: 'panel-unavailable',
+      level: 'warning',
+      title: 'The shell side panel is unavailable',
+      detail: 'This shell version does not expose plugin-local events.',
+    })
+  }
 
   editor.onSaveRequest(async () => {
     if (!baselineContent) throw new Error('No content has been read yet.')
@@ -1081,6 +1325,7 @@ async function main(): Promise<void> {
     if (change.kind === 'renamed') {
       path = change.path
       format = formatForFileName(change.path)
+      setDocumentPath(path)
     }
     if (change.kind === 'deleted') {
       invalidateGenerator()
@@ -1110,21 +1355,21 @@ async function main(): Promise<void> {
 
   editor.onDispose(() => {
     disposed = true
+    stopPanelEffect()
+    stopPanelRequests()
+    setStageActions(null)
     aoAbort?.abort()
     aoAbort = null
     aoRunning = false
     disposeAoStudio()
-    setAoActions(null)
     resetAo()
     setAoAvailability({ enabled: false, reason: 'The editor has been closed.' })
     invalidateGenerator()
     clearGeneratorPreview(false)
     setGeneratorState(null)
     setGeneratorCatalog([])
-    setGeneratorActions(null)
     clearTenonSourceCache()
     saveQueue.dispose()
-    disposeSelectionEffect()
     viewport?.dispose()
     viewport = null
     revokeRelinkUrls()
@@ -1137,9 +1382,8 @@ async function main(): Promise<void> {
     baselineContent = null
     relinks = new Map()
     setRepair(null)
-    setRepairActions(null)
-    setRepairPending(null)
     setExplorer(null)
+    bumpDocumentRevision()
   })
 
   // Theme changes are optional; older shells simply never emit them.
