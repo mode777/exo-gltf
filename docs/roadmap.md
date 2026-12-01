@@ -190,6 +190,26 @@ and reopen with `occlusionTexture` on `TEXCOORD_1`, preserved `TEXCOORD_0` and
 embedded resources; the unit/build gates pass; a headless SwiftShader bake
 passes; the deployed shell shows the section and saves the result.
 
+## Post-M5 — grounded preview stage
+
+**Status.** Delivered and deployed as plugin `0.4.0` on 2026-12-01.
+
+**Goal.** Anchor the preview visually so scale, orientation and surface
+contact are readable at a glance.
+
+Scope:
+
+- Theme-aware ground plane beneath the asset's bounding box (D-28).
+- Shadow-casting directional key light with an asset-scaled orthographic
+  shadow frustum and `PCFSoftShadowMap` (D-28).
+- Meshes and transient generator previews cast and receive shadows; empty
+  payloads still show the empty notice without a stage.
+- Preview-only: no document, explorer, save, permission or consent change.
+
+Exit criteria: ground and contact shadows render for a GLB and a `.gltf` in
+dark and light themes; the unit/build gates pass; the deployed plugin
+reports version `0.4.0`.
+
 ## Verification strategy (all milestones)
 
 - Vitest unit tests for parsing/decision logic; curated CC0 Khronos

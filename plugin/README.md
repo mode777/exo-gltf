@@ -34,6 +34,15 @@ npm run build --workspace plugin   # tsc --noEmit + vite build -> dist/
 The production build targets the GitHub Pages project path `/exo-gltf/`
 (override with `EXO_PLUGIN_BASE_PATH` if the site moves).
 
+## Preview stage
+
+The viewport grounds the asset on a theme-aware plane at its lowest point and
+lights it with a shadow-casting directional key light. The plane size and the
+orthographic shadow frustum scale with the asset's bounds, so small and large
+models both get contact shadows. Renderer shadow maps use
+`PCFSoftShadowMap` at 2048². The stage is preview-only: it is not part of the
+document, explorer or saved file (D-28).
+
 ## TENON_generator preview
 
 The plugin recognises the draft `TENON_generator` node extension (D-15 to

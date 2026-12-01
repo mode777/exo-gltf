@@ -72,10 +72,10 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed. The version is `0.3.0` from M5 (2026-12-01; M4 shipped
-`0.2.0` and its `0.2.1`/`0.2.2` patches); the id, name and publisher are
-unchanged, and the permission set is still `workspace:read`,
-`workspace:write` and `events:subscribe`.
+is MIT-licensed. The version is `0.4.0` from the post-M5 preview stage
+(2026-12-01; M5 shipped `0.3.0`, M4 `0.2.0` and its `0.2.1`/`0.2.2`
+patches); the id, name and publisher are unchanged, and the permission set
+is still `workspace:read`, `workspace:write` and `events:subscribe`.
 
 ### D-04 3D engine — three.js (WebGL2)
 
@@ -437,6 +437,28 @@ step.
 
 **Status.** Agreed 2026-12-01.
 
+### D-28 Preview stage — ground plane and shadow-casting key light
+
+**Decision.** The preview scene renders the asset on a theme-aware ground
+plane and lights it with a shadow-casting directional key light
+(`PCFSoftShadowMap`, 2048² shadow map). The plane sits just below the
+asset's bounds; its size and the light's orthographic shadow frustum derive
+from the asset's bounding sphere, so tiny and very large assets both get
+usable contact shadows. Loaded meshes — and transient generator previews —
+cast and receive shadows. The stage belongs to the viewport only: it is
+never part of the document model, explorer, saved file or node
+associations.
+
+**Rationale.** Environment lighting alone leaves the asset visibly
+unanchored; ground contact and a cast shadow make scale, orientation and
+detail legibility immediate. Deriving the plane and shadow camera from the
+asset bounds avoids fixed-size assumptions that break on millimetre- or
+kilometre-scale models.
+
+**Status.** Agreed 2026-12-01 (owner request). Implemented in the
+`preview-ground-and-shadows` change and released as plugin `0.4.0`; no
+permission, manifest, document, save or consent changes.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -453,6 +475,12 @@ step.
   dependency.
 
 ## Change log
+
+- 2026-12-01 (2) Preview stage: added a theme-aware ground plane and a
+  shadow-casting directional key light with asset-scaled shadow bounds,
+  unit coverage and headless visual verification. D-28 records the
+  decision; the `preview-ground-and-shadows` change carries the spec delta.
+  Preview-only; no document, save, permission or consent change.
 
 - 2026-12-01 M5 ambient-occlusion bake: added the `lightmap-studio` bake
   pipeline, fixed `TEXCOORD_1` output with a collision guard, xref write-back,

@@ -56,6 +56,11 @@ UV-set policy, PNG format, save rule, revision lifecycle and UI. The change
 is implemented, unit/headless verified and deployed as plugin `0.3.0`; only
 the archive remains.
 
+Post-M5 (`preview-ground-and-shadows`) adds a theme-aware ground plane and a
+shadow-casting directional key light with asset-scaled shadow bounds (D-28).
+It is preview-only, implemented, visually verified and deployed as plugin
+`0.4.0`; only the archive remains.
+
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting
 choice as decided unless it has been agreed with the user and recorded in

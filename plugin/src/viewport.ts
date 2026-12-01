@@ -21,6 +21,17 @@ const THEME_COLORS: Record<ThemeName, number> = {
   'high-contrast': 0x000000,
 }
 
+/** Ground colors keep one step of contrast against the matching clear color. */
+export const GROUND_COLORS: Record<ThemeName, number> = {
+  dark: 0x30333a,
+  light: 0xd8dce2,
+  'high-contrast': 0x1c1c1c,
+}
+
+/** The key light keeps the viewing side of the asset lit and its shadow visible. */
+const KEY_DIRECTION = new THREE.Vector3(4, 8, 6).normalize()
+const SHADOW_MAP_SIZE = 2048
+
 export interface ViewportCallbacks {
   /** Called when the asset parsed but contains nothing renderable. */
   onEmpty(): void
@@ -45,6 +56,14 @@ export interface Viewport {
 interface SceneResources {
   scene: THREE.Scene
   environmentTarget: THREE.WebGLRenderTarget | null
+  stage: PreviewStage
+}
+
+export interface PreviewStage {
+  group: THREE.Group
+  ground: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>
+  key: THREE.DirectionalLight
+  dispose(): void
 }
 
 /** Same viewing direction M1 used for the initial auto-frame. */
@@ -87,6 +106,80 @@ export function collectNodeObjects(
   return objects
 }
 
+/**
+ * Enables shadow casting and receiving on every mesh below `root`. GLTF
+ * loader meshes default to neither, so the preview opts the whole asset in.
+ */
+export function enableMeshShadows(root: THREE.Object3D): void {
+  root.traverse((object) => {
+    if ((object as THREE.Mesh).isMesh) {
+      object.castShadow = true
+      object.receiveShadow = true
+    }
+  })
+}
+
+/**
+ * Builds the preview-only stage around the asset bounds: a ground plane just
+ * below the lowest point and a shadow-casting key light aimed at the center.
+ * Plane size and the orthographic shadow frustum scale with the asset so both
+ * tiny and large models get usable contact shadows.
+ */
+export function createPreviewStage(box: THREE.Box3, theme: ThemeName): PreviewStage {
+  const size = box.getSize(new THREE.Vector3())
+  const center = box.getCenter(new THREE.Vector3())
+  const radius = Math.max(box.getBoundingSphere(new THREE.Sphere()).radius, 0.001)
+
+  // Large enough that the plane edge stays out of frame during normal orbit
+  // views; the shadow frustum still covers only the asset and its contact area.
+  const groundSize = Math.max(size.x, size.z, radius) * 50
+  const ground = new THREE.Mesh(
+    new THREE.PlaneGeometry(groundSize, groundSize),
+    new THREE.MeshStandardMaterial({
+      color: GROUND_COLORS[theme],
+      metalness: 0,
+      roughness: 1,
+    }),
+  )
+  ground.name = 'Preview ground'
+  ground.rotation.x = -Math.PI / 2
+  // A hair below the lowest point avoids coplanar z-fighting with flat bases.
+  ground.position.set(center.x, box.min.y - radius * 0.002, center.z)
+  ground.receiveShadow = true
+
+  const key = new THREE.DirectionalLight(0xffffff, 2.2)
+  key.name = 'Preview key light'
+  key.position.copy(center).addScaledVector(KEY_DIRECTION, radius * 4)
+  key.target.position.copy(center)
+  key.castShadow = true
+  key.shadow.mapSize.set(SHADOW_MAP_SIZE, SHADOW_MAP_SIZE)
+  key.shadow.bias = -0.0005
+  key.shadow.normalBias = radius * 0.005
+  const extent = radius * 2
+  key.shadow.camera.left = -extent
+  key.shadow.camera.right = extent
+  key.shadow.camera.top = extent
+  key.shadow.camera.bottom = -extent
+  key.shadow.camera.near = Math.max(radius * 0.1, 0.001)
+  key.shadow.camera.far = radius * 10
+  key.shadow.camera.updateProjectionMatrix()
+
+  const group = new THREE.Group()
+  group.name = 'Preview stage'
+  group.add(ground, key, key.target)
+
+  return {
+    group,
+    ground,
+    key,
+    dispose() {
+      ground.geometry.dispose()
+      ground.material.dispose()
+      key.dispose()
+    },
+  }
+}
+
 export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks): Viewport {
   let theme: ThemeName = 'dark'
   let renderer: THREE.WebGLRenderer | null = null
@@ -126,6 +219,8 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
   const ensureInitialized = (): void => {
     if (renderer !== null) return
     renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' })
+    renderer.shadowMap.enabled = true
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
     renderer.domElement.style.display = 'block'
     renderer.domElement.style.width = '100%'
@@ -149,11 +244,13 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
     if (!renderer) return
     const color = THEME_COLORS[theme]
     renderer.setClearColor(color, 1)
+    loaded?.stage.ground.material.color.setHex(GROUND_COLORS[theme])
   }
 
   const disposeScene = (): void => {
     if (!loaded) return
     overrides.clear(nodeObjects)
+    loaded.stage.dispose()
     disposeObjectResources(loaded.scene)
     loaded.environmentTarget?.dispose()
     loaded = null
@@ -192,28 +289,29 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
     })
 
     disposeScene()
-    const scene = new THREE.Scene()
-    scene.add(gltf.scene)
-
-    const environmentTarget = pmrem ? pmrem.fromScene(new RoomEnvironment(), 0.04) : null
-    if (environmentTarget) scene.environment = environmentTarget.texture
-    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.1))
-    const key = new THREE.DirectionalLight(0xffffff, 2.2)
-    key.position.set(4, 8, 6)
-    scene.add(key)
 
     const box = new THREE.Box3().setFromObject(gltf.scene)
     if (box.isEmpty()) {
       callbacks.onEmpty()
-      scene.clear()
       return
     }
+
+    const scene = new THREE.Scene()
+    scene.add(gltf.scene)
+    enableMeshShadows(gltf.scene)
+
+    const environmentTarget = pmrem ? pmrem.fromScene(new RoomEnvironment(), 0.04) : null
+    if (environmentTarget) scene.environment = environmentTarget.texture
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 1.1))
+    const stage = createPreviewStage(box, theme)
+    scene.add(stage.group)
+
     nodeObjects = collectNodeObjects(gltf.parser.associations)
     const center = frameBounds(box, camera, FRAME_DIRECTION)
     if (center) controls.target.copy(center)
     controls.update()
 
-    loaded = { scene, environmentTarget }
+    loaded = { scene, environmentTarget, stage }
     resize()
     requestRender()
   }
@@ -233,6 +331,7 @@ export function createViewport(host: HTMLElement, callbacks: ViewportCallbacks):
   const replaceNodeChildren = (index: number, children: THREE.Object3D[]): boolean => {
     const object = nodeObjects.get(index)
     if (!object) return false
+    for (const child of children) enableMeshShadows(child)
     const applied = overrides.replace(index, object, children)
     if (applied) requestRender()
     return applied

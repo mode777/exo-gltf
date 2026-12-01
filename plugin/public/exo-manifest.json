@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "io.github.mode777.gltf",
   "name": "glTF Viewer",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Opens glTF and GLB files in the Exo shell with a 3D preview, a structure explorer, small repairs such as resolving missing references, TENON_generator previews, and ambient-occlusion baking saved as a glTF occlusion texture on TEXCOORD_1.",
   "publisher": {
     "name": "Alex Klingenbeck"
