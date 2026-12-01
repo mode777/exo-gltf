@@ -53,6 +53,32 @@ the payload, source, sandbox protocol and output validation; the e2e suite
 covers the deployed-shell panel flow and a real Polyfork source when
 `EXO_TENON_REAL_FIXTURE` is set.
 
+## Ambient-occlusion bake
+
+The sidebar's **Ambient occlusion** section bakes AO with
+`lightmap-studio@0.2.0` (xatlas unwrap + WebGL2 lightmapper). `draft`,
+`preview` and `final` select the studio quality profile; the bake uses a
+1024² atlas (512² for draft), 8-texel chart padding and one bounce against a
+uniform white sky. Progress and Cancel are shown while it runs.
+
+A successful bake writes a standard glTF `occlusionTexture` sampled on
+`TEXCOORD_1` onto every baked material, rebuilds the affected primitives
+through the unwrap `xref` (preserving `TEXCOORD_0`, colours, skin data,
+morph targets and winding), marks the document dirty and refreshes the
+preview/explorer. Existing AO on `TEXCOORD_1` is replaced; if another texture
+already samples that set, the bake is refused rather than overwriting it.
+Shared meshes are baked per node instance and materials shared with unbaked
+primitives are cloned.
+
+Saving after a bake is self-contained: a GLB embeds the image in its binary
+chunk, and a `.gltf` save uses data URIs for the AO image and rewritten
+buffers. Relinking is refused while an unsaved bake would be lost.
+
+The bake is covered by unit tests for extraction, write-back, PNG encoding,
+embedded serialization and fixtures, plus a browser smoke under
+`smoke/ao-smoke.html` (built with `vite.ao-smoke.config.ts`, run with
+chrome-headless-shell on the verification server).
+
 ## Deploy
 
 Pushes to `main` run `.github/workflows/deploy.yml`, which publishes

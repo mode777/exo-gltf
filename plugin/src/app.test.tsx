@@ -14,6 +14,12 @@ import {
   setRepairPending,
   ui,
 } from './app'
+import {
+  resetAo,
+  setAoActions,
+  setAoAvailability,
+  updateAo,
+} from './ao-ui'
 import type { ExplorerEntry } from './explorer-model'
 import type { RepairItem, RepairModel } from './repair-model'
 
@@ -75,6 +81,9 @@ afterEach(() => {
   setExplorer(null)
   selection.value = null
   ui.value = { phase: 'loading', notices: [] }
+  resetAo()
+  setAoActions(null)
+  setAoAvailability({ enabled: false, reason: 'The opened document is not ready.' })
   document.body.innerHTML = ''
 })
 
@@ -164,5 +173,91 @@ describe('reference repair UI', () => {
     expect(action).not.toBeNull()
     action.click()
     expect(runNoticeAction).toHaveBeenCalledWith('reload')
+  })
+})
+
+describe('ambient occlusion UI', () => {
+  it('offers a quality choice and bake action for an eligible document', () => {
+    const bake = vi.fn()
+    const setQuality = vi.fn()
+    setAoActions({ bake, cancel: vi.fn(), setQuality })
+    setAoAvailability({ enabled: true, reason: null })
+    mount()
+
+    const button = root!.querySelector('[data-action="bake-ao"]') as HTMLButtonElement
+    expect(button).not.toBeNull()
+    expect(button.disabled).toBe(false)
+    button.click()
+    expect(bake).toHaveBeenCalledTimes(1)
+
+    const select = root!.querySelector('[data-ao-quality]') as HTMLSelectElement
+    select.value = 'final'
+    select.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(setQuality).toHaveBeenCalledWith('final')
+  })
+
+  it('hides the section for a read-only document', () => {
+    setDocumentCapabilities(false, ['KHR_draco_mesh_compression'])
+    setAoAvailability({ enabled: false, reason: 'The document is read-only.' })
+    mount()
+
+    expect(root!.querySelector('.ao-bake')).toBeNull()
+  })
+
+  it('disables the action and shows the reason when a reference is missing', () => {
+    setAoAvailability({
+      enabled: false,
+      reason: 'Resolve the missing external references before baking.',
+    })
+    mount()
+
+    const button = root!.querySelector('[data-action="bake-ao"]') as HTMLButtonElement
+    expect(button.disabled).toBe(true)
+    expect(root!.querySelector('[data-ao-reason]')?.textContent).toContain(
+      'Resolve the missing external references',
+    )
+  })
+
+  it('shows progress, the selected quality and a cancel action while baking', () => {
+    const cancel = vi.fn()
+    setAoActions({ bake: vi.fn(), cancel, setQuality: vi.fn() })
+    setAoAvailability({ enabled: true, reason: null })
+    updateAo({ phase: 'baking', progress: 0.42, quality: 'draft', result: null, error: null })
+    mount()
+
+    const progress = root!.querySelector('[data-ao-progress]') as HTMLProgressElement
+    expect(progress.value).toBeCloseTo(0.42)
+    expect((root!.querySelector('[data-action="bake-ao"]') as HTMLButtonElement).disabled).toBe(
+      true,
+    )
+    ;(root!.querySelector('[data-action="cancel-ao"]') as HTMLButtonElement).click()
+    expect(cancel).toHaveBeenCalledTimes(1)
+  })
+
+  it('reports the atlas, triangles and TEXCOORD_1 after a bake', () => {
+    setAoAvailability({ enabled: true, reason: null })
+    updateAo({
+      phase: 'ready',
+      progress: 1,
+      result: {
+        width: 1024,
+        height: 1024,
+        triangles: 120,
+        charts: 9,
+        uvSet: 1,
+        droppedTriangles: 2,
+        skippedPrimitives: 1,
+        mean: 0.5,
+        min: 0,
+        max: 1,
+      },
+    })
+    mount()
+
+    const text = root!.querySelector('[data-ao-result]')?.textContent ?? ''
+    expect(text).toContain('1024×1024')
+    expect(text).toContain('120 triangles')
+    expect(text).toContain('TEXCOORD_1')
+    expect(text).toContain('2 dropped triangles')
   })
 })

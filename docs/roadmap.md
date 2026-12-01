@@ -13,6 +13,10 @@ M1 open + preview   ->   M2 structure explorer   ->   M3 reference tweaks
                                                         v
                                       M4 TENON generator preview
                                       (delivered 2026-11-30)
+                                                        |
+                                                        v
+                                      M5 ambient-occlusion bake
+                                      (active change 2026-12-01)
 ```
 
 ## M1 — Open + 3D preview
@@ -151,6 +155,39 @@ Exit criteria: a synthetic TENON fixture and a real Polyfork TENON export
 open, pass consent, fetch/verify the source, rebuild live and keep Save
 byte-identical; the deployed shell mounts the panel and the sandbox; the
 unit, build and full e2e suites pass.
+
+## M5 — Ambient-occlusion bake
+
+**Status.** Implementation complete in the active OpenSpec change
+`m5-ao-bake` on 2026-12-01; deployed-shell verification and archive remain.
+
+**Goal.** Let users bake ambient occlusion for an opened glTF/GLB and save it
+inside the same container as a standard glTF `occlusionTexture` on
+`TEXCOORD_1`.
+
+Scope:
+
+- Sidebar section with `draft|preview|final`, Bake AO, progress/Cancel and a
+  result summary; defaults `preview`, 1024², padding 8, one bounce (D-27).
+- Extract world-space triangle geometry from the parsed gltf-transform
+  document and bake with `lightmap-studio@0.2.0` against a uniform white sky
+  and one bounce (D-20, D-21).
+- Rebuild primitives through `UnwrappedObject.xref`, preserving UV0, colours,
+  normals, tangents, skin data, morph targets and winding; clone shared meshes
+  per node instance and split shared materials away from unbaked primitives
+  (D-22).
+- Always write the atlas to `TEXCOORD_1`; refuse a bake if a non-occlusion
+  texture already samples that set (D-23).
+- Encode the float AO as an unflipped 8-bit grayscale PNG (D-24).
+- Embed the AO image and, for `.gltf`, rewritten buffers as data URIs
+  (D-25).
+- Track bake revisions in the existing dirty/save contract, refresh the
+  explorer and preview, and block relink while a bake is unsaved (D-26).
+
+Exit criteria: a `.gltf` with external buffer/textures and a GLB bake, save
+and reopen with `occlusionTexture` on `TEXCOORD_1`, preserved `TEXCOORD_0` and
+embedded resources; the unit/build gates pass; a headless SwiftShader bake
+passes; the deployed shell shows the section and saves the result.
 
 ## Verification strategy (all milestones)
 

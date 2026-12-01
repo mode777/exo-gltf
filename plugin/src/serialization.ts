@@ -1,14 +1,15 @@
 /**
  * Document serialization for the save path.
  *
- * Only reference URIs change, but the whole document is re-serialized through
- * gltf-transform (D-06): `.gltf` becomes pretty-printed JSON text, `.glb`
- * becomes bytes. Guards make sure a still-missing reference never turns into
- * placeholder data, and an extension the plugin cannot write never gets
- * silently dropped.
+ * The whole document is re-serialized through gltf-transform (D-06):
+ * `.gltf` becomes pretty-printed JSON text, `.glb` becomes bytes. Guards make
+ * sure a still-missing reference never turns into placeholder data, and an
+ * extension the plugin cannot write never gets silently dropped. The opt-in
+ * `embedResources` mode turns writer resources into data URIs for a
+ * self-contained `.gltf` after an AO bake (D-25).
  */
 
-import { PlatformIO, type Document } from '@gltf-transform/core'
+import { PlatformIO, type Document, type JSONDocument } from '@gltf-transform/core'
 import { SUPPORTED_EXTENSION_CLASSES } from './extensions'
 import type { ProbeResult } from './resources'
 
@@ -65,12 +66,53 @@ function resolveNames(probes: ProbeResult[]): string {
   return probes.map((probe) => probe.path || probe.uri).join(', ')
 }
 
+function base64(bytes: Uint8Array): string {
+  let binary = ''
+  const step = 0x8000
+  for (let index = 0; index < bytes.length; index += step) {
+    binary += String.fromCharCode(...bytes.subarray(index, index + step))
+  }
+  return btoa(binary)
+}
+
+function mimeTypeForImage(uri: string, declared: string | undefined): string {
+  if (declared) return declared
+  const decoded = uri.toLowerCase()
+  if (decoded.endsWith('.png')) return 'image/png'
+  if (decoded.endsWith('.jpg') || decoded.endsWith('.jpeg')) return 'image/jpeg'
+  if (decoded.endsWith('.webp')) return 'image/webp'
+  if (decoded.endsWith('.ktx2')) return 'image/ktx2'
+  return 'application/octet-stream'
+}
+
+/** Replaces writer-created external resources with data URIs in a `.gltf`. */
+export function embedJsonResources(jsonDocument: JSONDocument): void {
+  const resources = jsonDocument.resources
+  for (const buffer of jsonDocument.json.buffers ?? []) {
+    if (!buffer.uri) continue
+    const bytes = resources[buffer.uri]
+    if (!bytes) continue
+    delete resources[buffer.uri]
+    buffer.uri = `data:application/octet-stream;base64,${base64(bytes)}`
+  }
+  for (const image of jsonDocument.json.images ?? []) {
+    if (!image.uri) continue
+    const bytes = resources[image.uri]
+    if (!bytes) continue
+    const mimeType = mimeTypeForImage(image.uri, image.mimeType)
+    delete resources[image.uri]
+    image.uri = `data:${mimeType};base64,${base64(bytes)}`
+  }
+}
+
 export interface SerializationOptions {
   format: DocumentFormat
   /** External references that still could not be read. */
   unresolved?: ProbeResult[]
   /** Declared extensions without a registered handler (editing is disabled). */
   unsupportedExtensions?: string[]
+  /** Embed writer resources into the `.gltf` JSON instead of leaving external URIs. */
+  embedResources?: boolean
 }
 
 export async function serializeDocument(
@@ -86,6 +128,13 @@ export async function serializeDocument(
 
   const unresolved = options.unresolved ?? []
   const io = new WriterIO().registerExtensions(SUPPORTED_EXTENSION_CLASSES)
+
+  if (options.embedResources && unresolved.length > 0) {
+    throw new SerializationError(
+      'unresolved',
+      `A self-contained save would need placeholder data for missing references: ${resolveNames(unresolved)}.`,
+    )
+  }
 
   if (options.format === 'glb') {
     if (unresolved.length > 0) {
@@ -117,6 +166,8 @@ export async function serializeDocument(
       )
     }
   }
+
+  if (options.embedResources) embedJsonResources(jsonDocument)
 
   return { text: JSON.stringify(jsonDocument.json, null, 2) }
 }

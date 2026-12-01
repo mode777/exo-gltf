@@ -186,3 +186,54 @@ export function noticeForSerializationFailure(detail: string): Notice {
     detail,
   }
 }
+
+/** A bake failed before it changed the document. */
+export function noticeForAoBakeFailure(detail: string, code?: string): Notice {
+  return {
+    id: 'ao-bake-failed',
+    level: 'error',
+    ...(code ? { code } : {}),
+    title: 'The ambient-occlusion bake failed',
+    detail: `${detail} The document and its dirty state are unchanged.`,
+  }
+}
+
+/** A bake was cancelled by the user. */
+export function noticeForAoBakeCancelled(): Notice {
+  return {
+    id: 'ao-bake-cancelled',
+    level: 'info',
+    title: 'The ambient-occlusion bake was cancelled',
+    detail: 'The document and its dirty state are unchanged.',
+  }
+}
+
+/** Some primitives could not be included in an otherwise successful bake. */
+export function noticeForAoBakeSkipped(skipped: readonly string[]): Notice {
+  return {
+    id: 'ao-bake-skipped',
+    level: 'warning',
+    title: `Ambient occlusion skipped ${skipped.length} primitive${skipped.length === 1 ? '' : 's'}`,
+    detail: `${skipped.join('; ')}. The affected primitives are unchanged.`,
+  }
+}
+
+/** Relinking would reparse the source and lose an unsaved bake. */
+export function noticeForAoBakeRelinkBlocked(): Notice {
+  return {
+    id: 'ao-bake-relink-blocked',
+    level: 'warning',
+    title: 'Save or reload before relinking',
+    detail: 'The unsaved ambient-occlusion bake would be lost because relinking reparses the source file.',
+  }
+}
+
+/** The baked document was saved but could not be reloaded into the viewport. */
+export function noticeForAoPreviewFailure(detail: string): Notice {
+  return {
+    id: 'ao-preview-failed',
+    level: 'warning',
+    title: 'The baked AO could not be shown in the preview',
+    detail: `${detail} The document is still baked and can be saved.`,
+  }
+}

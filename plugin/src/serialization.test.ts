@@ -76,6 +76,48 @@ describe('serializeDocument', () => {
     expect(json.images[0].uri).toBe('CesiumLogoFlat.png')
   })
 
+  it('embeds buffers and images as data URIs when requested', async () => {
+    const { document } = await parsedFixture('box-textured', 'BoxTextured.gltf')
+    const content = await serializeDocument(document, { format: 'gltf', embedResources: true })
+
+    if (!('text' in content)) throw new Error('expected text content')
+    const json = JSON.parse(content.text) as {
+      buffers: Array<{ uri?: string }>
+      images: Array<{ uri?: string; mimeType?: string }>
+    }
+    expect(json.buffers[0].uri).toMatch(/^data:application\/octet-stream;base64,/)
+    expect(json.images[0].uri).toMatch(/^data:image\/png;base64,/)
+    expect(content.text).not.toContain('BoxTextured0.bin')
+    expect(content.text).not.toContain('CesiumLogoFlat.png')
+
+    const reopened = await parseDocument(
+      new TextEncoder().encode(content.text) as Uint8Array<ArrayBuffer>,
+      { urls: new Map(), raw: new Map(), probes: [], missingBuffers: [] },
+    )
+    expect(reopened.error).toBeNull()
+    expect(reopened.document!.getRoot().listAccessors()[0].getArray()).not.toBeNull()
+    expect(reopened.document!.getRoot().listTextures()[0].getImage()?.byteLength ?? 0).toBeGreaterThan(0)
+  })
+
+  it('refuses an embedded save while a reference is unresolved', async () => {
+    const { document } = await parsedFixture('box-missing-texture', 'BoxTextured.gltf')
+    await expect(
+      serializeDocument(document, {
+        format: 'gltf',
+        embedResources: true,
+        unresolved: [
+          {
+            uri: 'missing.png',
+            kind: 'image',
+            path: '/models/missing.png',
+            ok: false,
+            code: 'not-found',
+          },
+        ],
+      }),
+    ).rejects.toMatchObject({ code: 'unresolved' })
+  })
+
   it('writes a .glb as binary that reopens with the same structure', async () => {
     const { document } = await parsedFixture('box-textured', 'BoxTextured.gltf')
     const content = await serializeDocument(document, { format: 'glb' })

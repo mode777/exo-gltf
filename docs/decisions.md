@@ -72,9 +72,10 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed. The version is `0.2.0` from M4 (2026-11-30); the id, name
-and publisher are unchanged, and the permission set is still
-`workspace:read`, `workspace:write` and `events:subscribe`.
+is MIT-licensed. The version is `0.3.0` from M5 (2026-12-01; M4 shipped
+`0.2.0` and its `0.2.1`/`0.2.2` patches); the id, name and publisher are
+unchanged, and the permission set is still `workspace:read`,
+`workspace:write` and `events:subscribe`.
 
 ### D-04 3D engine — three.js (WebGL2)
 
@@ -316,6 +317,126 @@ the existing relink/save behavior.
 
 **Status.** Agreed 2026-11-30.
 
+### D-20 AO bake engine — `lightmap-studio`
+
+**Decision.** Ambient occlusion is baked with the published
+`lightmap-studio@^0.2.0` package (xatlas unwrap + WebGL2 lightmapper). Its
+`xatlas-wasm` / `lightmapper-wasm` assets are emitted by Vite beside the
+plugin bundle. The published `0.2.0` build is required: it carries the
+`xref`, chart-padding and degenerate-triangle behavior the write-back relies
+on.
+
+**Rationale.** The library already owns the mesh-to-lightmap path and returns
+plain atlas UVs, the float lightmap and the source-vertex mapping. Reusing it
+avoids copying the showcase's three.js extraction/rebuild/export path and
+keeps the edit in the gltf-transform document.
+
+**Status.** Agreed 2026-12-01. Measured production build: editor 1,056.33 kB
+minified / 292.51 kB gzip (M4: 954.12 kB / 259.22 kB; +102.21 kB /
++33.29 kB), plus the two wasm assets (44.68 kB lightmapper, 173.40 kB
+xatlas) as static files.
+
+### D-21 AO source — parsed gltf-transform document
+
+**Decision.** Bake inputs are extracted from the default scene of the parsed
+gltf-transform document: node world matrices transform positions and normals,
+missing normals are computed per vertex, and non-triangle primitives are
+reported and skipped. The viewport is reloaded from a temporary in-memory GLB
+after a successful bake; it is never the source of truth for saving.
+
+**Rationale.** One document model for preview, explore, bake and save; the
+three.js graph is lossy for structure and extension data.
+
+**Status.** Agreed 2026-12-01.
+
+### D-22 AO write-back — xref rebuild
+
+**Decision.** Every baked primitive is rebuilt through
+`UnwrappedObject.xref`: existing attributes and morph targets are copied from
+the source accessors, `TEXCOORD_n` is added from the atlas, indices are
+replaced with the unwrapped list, and shared meshes are cloned per node
+instance before applying instance-specific AO. Materials shared with an
+unbaked primitive are cloned for the baked users.
+
+**Rationale.** xatlas duplicates vertices at chart seams, so the source index
+buffer cannot address the new UVs. The mapping preserves UV0, colours, skin
+data, tangents and winding without a lossy re-export.
+
+**Status.** Agreed 2026-12-01.
+
+### D-23 AO texture coordinates — always `TEXCOORD_1`
+
+**Decision.** All baked primitives store the atlas on `TEXCOORD_1` and every
+baked material's `occlusionTexture.texCoord` is 1. Existing AO on that set is
+replaced. If a non-occlusion texture (including a material-extension texture)
+already samples `TEXCOORD_1`, the bake is refused with a named conflict before
+the document changes; it never silently switches sets or overwrites the other
+texture.
+
+**Rationale.** Owner chose the conventional fixed set for predictable output
+and maximum viewer compatibility. The collision guard keeps that convention
+from destroying an existing second UV map.
+
+**Status.** Agreed 2026-12-01.
+
+### D-24 AO image — 8-bit grayscale PNG
+
+**Decision.** The float lightmap's red channel is clamped to 0..1 and encoded
+as an 8-bit grayscale PNG with a small dependency-free writer (CRC32,
+Adler-32, stored deflate blocks). The image is stored unflipped. The glTF
+occlusion slot reads the red channel, so grayscale is sufficient.
+
+**Rationale.** No canvas or zlib dependency, deterministic bytes for repeated
+bakes, and a valid standard glTF image.
+
+**Status.** Agreed 2026-12-01.
+
+### D-25 Save after bake — self-contained container
+
+**Decision.** The AO image is embedded in the document. A GLB save keeps the
+image in the binary chunk; a `.gltf` save uses data URIs for the AO image and
+for every rewritten buffer, so no sidecar file is needed. The `embedResources`
+serialization mode is enabled for the rest of the editing session once a bake
+has happened (or when the opened `.gltf` already contains data URIs); ordinary
+saves before a bake keep their existing external-URI behavior.
+
+**Rationale.** "Save it inside the container" is the requested outcome; a
+`.gltf` with a new external PNG or `.bin` would be incomplete.
+
+**Status.** Agreed 2026-12-01.
+
+### D-26 Bake dirty/save lifecycle — revision snapshot
+
+**Decision.** A successful apply increments a bake revision. Dirty is
+`bake revision differs from saved revision || relink changes differ from the
+saved relinks`. A save captures the revision at request time and confirms only
+that revision, so a bake that lands during an in-flight save leaves the tab
+dirty. Save success updates the baseline and `sourceBytes` from the saved
+bytes. Relink/revert is refused while an unsaved bake exists because those
+flows reparse the source; the notice asks the user to save or reload first.
+
+**Rationale.** Reuses the established relink/dirty contract and prevents a
+background edit from being mistaken for saved state.
+
+**Status.** Agreed 2026-12-01.
+
+### D-27 AO UI — compact sidebar section
+
+**Decision.** The sidebar gets a compact Ambient occlusion section with a
+`draft|preview|final` quality select, a Bake AO action, a progress bar with
+Cancel while running, and a result summary (atlas dimensions, triangles,
+charts, UV set, dropped/skipped geometry). Defaults: `preview`, 1024²,
+8-texel padding, one bounce. The action is hidden for read-only documents and
+disabled with a reason for unresolved references, missing triangle geometry or
+a `TEXCOORD_1` conflict. One bake at a time; the studio is lazy and disposed
+with the plugin.
+
+**Rationale.** The bake is a document edit, not a generator preview; a fixed
+sidebar section keeps it discoverable without a separate panel or consent
+step.
+
+**Status.** Agreed 2026-12-01.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -332,6 +453,12 @@ the existing relink/save behavior.
   dependency.
 
 ## Change log
+
+- 2026-12-01 M5 ambient-occlusion bake: added the `lightmap-studio` bake
+  pipeline, fixed `TEXCOORD_1` output with a collision guard, xref write-back,
+  grayscale PNG encoding, self-contained `.gltf`/GLB saves, bake revisions and
+  the sidebar section. D-20 to D-27 record the decisions; m5-ao-bake is the
+  active OpenSpec change.
 
 - 2026-11-30 (3) Generator toggle scroll fix (0.2.2): made the boolean
   switch the hidden checkbox's positioning context so focusing it scrolls

@@ -2,8 +2,28 @@ import type { Document } from '@gltf-transform/core'
 import { effect } from '@preact/signals'
 import { connectBrowserPlugin } from '@exo/plugin-sdk/browser'
 import {
+  aoUvConflictReason,
+  applyAoBakeResult,
+  collectAoBakePlan,
+  hasBakeableGeometry,
+  type AoBakePlan,
+  type AoBakeSettings,
+} from './ao-bake'
+import { aoPixels, encodeGrayscalePng } from './ao-png'
+import { bakeAo, disposeAoStudio, isAbortError } from './ao-studio'
+import {
+  ao,
+  resetAo,
+  setAoActions,
+  setAoAvailability,
+  setAoError,
+  updateAo,
+  type AoQuality,
+} from './ao-ui'
+import {
   clearNotice,
   clearNotices,
+  documentEditable,
   mountApp,
   pushNotice,
   selection,
@@ -32,6 +52,11 @@ import {
 } from './generator-ui'
 import { collectGenerators, type GeneratorInstance } from './generators'
 import {
+  noticeForAoBakeCancelled,
+  noticeForAoBakeFailure,
+  noticeForAoBakeRelinkBlocked,
+  noticeForAoBakeSkipped,
+  noticeForAoPreviewFailure,
   noticeForDeletion,
   noticeForExternalChangeWhileDirty,
   noticeForInvalidDocument,
@@ -57,11 +82,20 @@ import {
   revokeResourceUrls,
   type PrefetchResult,
 } from './resources'
+import {
+  bakeDirty,
+  captureBakeRevision,
+  confirmBakeSave,
+  createBakeRevisions,
+  markBaked,
+  resetBakeRevisions,
+} from './revisions'
 import { SaveQueue } from './save-queue'
 import {
   copyArrayBuffer,
   copySaveContent,
   formatForFileName,
+  saveContentBytes,
   serializeDocument,
   type DocumentFormat,
   type SaveContent,
@@ -127,6 +161,12 @@ async function main(): Promise<void> {
     values: Record<string, TenonScalar>
     glb: ArrayBuffer
   } | null = null
+  const revisions = createBakeRevisions()
+  let documentEmbedded = false
+  let aoRunning = false
+  let aoAbort: AbortController | null = null
+  let saveInFlight = false
+  let lastSaveBakeRevision: number | null = null
 
   const saveQueue = new SaveQueue(() => serializeCurrent())
 
@@ -146,9 +186,24 @@ async function main(): Promise<void> {
     return resources ? refreshProbes(resources.probes, relinks) : []
   }
 
+  function documentHasEmbeddedResources(json: Record<string, unknown>): boolean {
+    const entries = [
+      ...(Array.isArray(json.buffers) ? json.buffers : []),
+      ...(Array.isArray(json.images) ? json.images : []),
+    ] as Array<{ uri?: unknown }>
+    return entries.some(
+      (entry) => typeof entry.uri === 'string' && entry.uri.startsWith('data:'),
+    )
+  }
+
   function reportReadError(error: unknown): void {
     documentModel = null
     unsupported = []
+    aoAbort?.abort()
+    aoAbort = null
+    aoRunning = false
+    resetAo()
+    setAoAvailability({ enabled: false, reason: 'The document could not be read.' })
     invalidateGenerator()
     clearGeneratorPreview(true)
     setGeneratorState(null)
@@ -559,7 +614,9 @@ async function main(): Promise<void> {
   }
 
   function syncDirty(): void {
-    const next = !relinkStatesEqual(relinkState(relinks), savedRelinks)
+    const next =
+      bakeDirty(revisions) ||
+      !relinkStatesEqual(relinkState(relinks), savedRelinks)
     if (next !== dirty) {
       dirty = next
       if (!disposed) editor.setDirty(dirty)
@@ -574,12 +631,174 @@ async function main(): Promise<void> {
       format,
       unresolved: currentProbes().filter((probe) => !probe.ok),
       unsupportedExtensions: unsupported,
+      embedResources: documentEmbedded,
     })
+  }
+
+  function updateAoAvailability(): void {
+    if (!documentModel) {
+      setAoAvailability({ enabled: false, reason: 'The document structure is unavailable.' })
+      return
+    }
+    if (!documentEditable.value) {
+      setAoAvailability({ enabled: false, reason: 'The document is read-only.' })
+      return
+    }
+    const missing = currentProbes().filter((probe) => !probe.ok)
+    if (missing.length > 0) {
+      setAoAvailability({
+        enabled: false,
+        reason: 'Resolve the missing external references before baking.',
+      })
+      return
+    }
+    if (!hasBakeableGeometry(documentModel)) {
+      setAoAvailability({
+        enabled: false,
+        reason: 'The document has no triangle geometry to bake.',
+      })
+      return
+    }
+    const conflict = aoUvConflictReason(documentModel)
+    if (conflict) {
+      setAoAvailability({ enabled: false, reason: conflict })
+      return
+    }
+    setAoAvailability({ enabled: true, reason: null })
+  }
+
+  function noticeForBakeFailure(error: unknown): void {
+    const code = errorCode(error)
+    pushNotice(noticeForAoBakeFailure(errorMessage(error), code))
+    setAoError(errorMessage(error))
+  }
+
+  async function reloadBakedPreview(): Promise<void> {
+    if (!documentModel) return
+    try {
+      const content = await serializeDocument(documentModel, {
+        format: 'glb',
+        unsupportedExtensions: unsupported,
+      })
+      if (!('bytes' in content)) return
+      await ensureViewport().load(content.bytes, new Map())
+      setPhase('ready')
+      clearNotice('ao-preview-failed')
+    } catch (error) {
+      pushNotice(noticeForAoPreviewFailure(errorMessage(error)))
+    }
+  }
+
+  async function bakeAmbientOcclusion(): Promise<void> {
+    if (disposed || aoRunning || !documentModel) return
+    if (saveInFlight || pending !== null) {
+      pushNotice(noticeForAoBakeFailure('Wait for the current save or read to finish, then bake again.'))
+      return
+    }
+    if (!documentEditable.value) {
+      pushNotice(noticeForAoBakeFailure('The document is read-only.'))
+      return
+    }
+    const missing = currentProbes().filter((probe) => !probe.ok)
+    if (missing.length > 0) {
+      pushNotice(noticeForAoBakeFailure('Resolve the missing external references first.'))
+      return
+    }
+
+    let plan: AoBakePlan
+    try {
+      plan = collectAoBakePlan(documentModel)
+    } catch (error) {
+      pushNotice(noticeForAoBakeFailure(errorMessage(error), errorCode(error)))
+      setAoError(errorMessage(error))
+      return
+    }
+
+    const quality = ao.value.quality
+    const settings: AoBakeSettings = {
+      quality,
+      atlasSize: quality === 'draft' ? 512 : 1024,
+      padding: 8,
+    }
+    const model = documentModel
+    const controller = new AbortController()
+    aoAbort = controller
+    aoRunning = true
+    updateAo({ phase: 'baking', progress: 0, result: null, error: null })
+    clearNotice('ao-bake-failed')
+    clearNotice('ao-bake-cancelled')
+    clearNotice('ao-bake-skipped')
+
+    try {
+      const result = await bakeAo(plan.inputs, {
+        settings,
+        signal: controller.signal,
+        onProgress: (progress) => {
+          const next = Math.min(1, Math.max(0, progress.fraction))
+          if (Math.abs(next - ao.value.progress) >= 0.01) updateAo({ progress: next })
+        },
+      })
+      if (disposed || controller.signal.aborted) return
+
+      const pixels = aoPixels(result.lightmap, result.width, result.height)
+      const png = encodeGrayscalePng(pixels, result.width, result.height)
+      const outcome = applyAoBakeResult(model, plan, result, png)
+
+      markBaked(revisions)
+      documentEmbedded = true
+      const generators = collectGenerators(model)
+      setGeneratorCatalog(generators)
+      setExplorer(buildExplorerModel(model, currentProbes(), generators))
+      updateAo({
+        phase: 'ready',
+        progress: 1,
+        result: {
+          width: result.width,
+          height: result.height,
+          triangles: outcome.bakedTriangles,
+          charts: outcome.atlas.chartCount,
+          uvSet: outcome.uvSet,
+          droppedTriangles: outcome.droppedTriangles,
+          skippedPrimitives: plan.skipped.length,
+          mean: result.stats.mean,
+          min: result.stats.min,
+          max: result.stats.max,
+        },
+        error: null,
+      })
+      if (plan.skipped.length > 0) pushNotice(noticeForAoBakeSkipped(plan.skipped))
+      updateAoAvailability()
+      syncDirty()
+      await reloadBakedPreview()
+    } catch (error) {
+      if (disposed) return
+      if (isAbortError(error) || controller.signal.aborted) {
+        resetAo()
+        resetAoAvailabilityAfterBake()
+        pushNotice(noticeForAoBakeCancelled())
+      } else {
+        noticeForBakeFailure(error)
+      }
+    } finally {
+      aoRunning = false
+      if (aoAbort === controller) aoAbort = null
+    }
+  }
+
+  function resetAoAvailabilityAfterBake(): void {
+    if (!documentModel) return
+    updateAoAvailability()
   }
 
   async function reloadFromDisk(): Promise<void> {
     if (disposed) return
     setPhase('loading')
+    aoAbort?.abort()
+    aoAbort = null
+    aoRunning = false
+    resetAo()
+    resetBakeRevisions(revisions)
+    documentEmbedded = false
     generatorApproved.clear()
     clearTenonSourceCache()
     invalidateGenerator()
@@ -590,6 +809,7 @@ async function main(): Promise<void> {
     sourceBytes = new Uint8Array(content.bytes)
     baselineContent = { bytes: copyArrayBuffer(content.bytes) }
     const { json } = readDocumentJson(sourceArrayBuffer())
+    documentEmbedded = documentHasEmbeddedResources(json)
     const references = collectExternalReferences(json)
 
     revokeRelinkUrls()
@@ -607,6 +827,7 @@ async function main(): Promise<void> {
     documentModel = parsed.document
     unsupported = parsed.unsupportedExtensions
     setDocumentCapabilities(documentModel !== null && unsupported.length === 0, unsupported)
+    updateAoAvailability()
 
     const generators = documentModel ? collectGenerators(documentModel) : []
     setGeneratorCatalog(generators)
@@ -624,6 +845,8 @@ async function main(): Promise<void> {
         notice.id.startsWith('relink-failed:') ||
         notice.id.startsWith('read-error:') ||
         notice.id.startsWith('generator-error:') ||
+        notice.id.startsWith('ao-bake') ||
+        notice.id === 'ao-preview-failed' ||
         notice.id === 'save-failed' ||
         notice.id === 'serialization-failed' ||
         notice.id === 'external-change-dirty' ||
@@ -643,12 +866,15 @@ async function main(): Promise<void> {
     clearGeneratorPreview(true)
     generatorApproved.clear()
     setGeneratorState(null)
+    resetAo()
+    resetBakeRevisions(revisions)
     documentModel = plan.document
     relinks = plan.relinks
     const generators = collectGenerators(plan.document)
     setGeneratorCatalog(generators)
     setRepair(plan.repair)
     setExplorer(buildExplorerModel(plan.document, currentProbes(), generators))
+    updateAoAvailability()
     updateNotices()
     syncDirty()
     void loadPreview()
@@ -656,6 +882,12 @@ async function main(): Promise<void> {
 
   function setPending(uri: string | null): void {
     setRepairPending(uri)
+  }
+
+  function bakeBlocksRelink(): boolean {
+    if (!bakeDirty(revisions)) return false
+    pushNotice(noticeForAoBakeRelinkBlocked())
+    return true
   }
 
   function planContext() {
@@ -705,6 +937,7 @@ async function main(): Promise<void> {
 
   async function relink(item: RepairItem): Promise<void> {
     if (disposed || pending !== null || !documentModel) return
+    if (bakeBlocksRelink()) return
     if (!editor.capabilities.filePicker) {
       setPickerAvailable(false)
       setManualEntry(item.originalUri)
@@ -734,6 +967,7 @@ async function main(): Promise<void> {
 
   async function manualRelink(item: RepairItem, inputPath: string): Promise<void> {
     if (disposed || pending !== null || !documentModel) return
+    if (bakeBlocksRelink()) return
     await startOperation(
       item.originalUri,
       async () => {
@@ -746,6 +980,7 @@ async function main(): Promise<void> {
 
   async function revert(item: RepairItem): Promise<void> {
     if (disposed || pending !== null || !documentModel) return
+    if (bakeBlocksRelink()) return
     await startOperation(
       item.originalUri,
       async () => {
@@ -775,34 +1010,52 @@ async function main(): Promise<void> {
     },
   })
   setGeneratorActions(generatorActions())
+  setAoActions({
+    bake: () => void bakeAmbientOcclusion(),
+    cancel: () => aoAbort?.abort(),
+    setQuality: (quality: AoQuality) => updateAo({ quality }),
+  })
   setPickerAvailable(editor.capabilities.filePicker)
 
   editor.onSaveRequest(async () => {
     if (!baselineContent) throw new Error('No content has been read yet.')
     if (applying) await applying
+    saveInFlight = true
     try {
       // Capture the edit state before serialization starts; if another edit
       // commits while the save is in flight, the tab must stay dirty.
       const requestRelinks = relinkState(relinks)
+      const requestBakeRevision = captureBakeRevision(revisions)
       const started = performance.now()
       const content = await saveQueue.save(dirty, () => baselineContent!)
       console.debug('EXO_GLTF_SAVE_MS', Math.round(performance.now() - started))
       // The SDK transfers the buffer; keep an independent copy as the baseline.
       lastSaveContent = copySaveContent(content)
       lastSaveRelinks = requestRelinks
+      lastSaveBakeRevision = requestBakeRevision
       return content
     } catch (error) {
       pushNotice(noticeForSerializationFailure(errorMessage(error)))
       throw error
+    } finally {
+      saveInFlight = false
     }
   })
 
   editor.onSaveResult((result) => {
     if (result.ok) {
-      if (lastSaveContent) baselineContent = lastSaveContent
+      if (lastSaveContent) {
+        baselineContent = lastSaveContent
+        const saved = saveContentBytes(lastSaveContent)
+        const copy = new Uint8Array(saved.byteLength)
+        copy.set(saved)
+        sourceBytes = copy
+      }
       if (lastSaveRelinks) savedRelinks = lastSaveRelinks
+      if (lastSaveBakeRevision !== null) confirmBakeSave(revisions, lastSaveBakeRevision)
       lastSaveContent = null
       lastSaveRelinks = null
+      lastSaveBakeRevision = null
       clearNotice('save-failed')
       clearNotice('serialization-failed')
       clearNotice('external-change-dirty')
@@ -811,6 +1064,7 @@ async function main(): Promise<void> {
     }
     lastSaveContent = null
     lastSaveRelinks = null
+    lastSaveBakeRevision = null
     pushNotice({
       id: 'save-failed',
       level: 'error',
@@ -856,6 +1110,13 @@ async function main(): Promise<void> {
 
   editor.onDispose(() => {
     disposed = true
+    aoAbort?.abort()
+    aoAbort = null
+    aoRunning = false
+    disposeAoStudio()
+    setAoActions(null)
+    resetAo()
+    setAoAvailability({ enabled: false, reason: 'The editor has been closed.' })
     invalidateGenerator()
     clearGeneratorPreview(false)
     setGeneratorState(null)

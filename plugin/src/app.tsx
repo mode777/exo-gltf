@@ -7,6 +7,7 @@ import type { ExplorerEntry, ExplorerGroup, ExplorerModel } from './explorer-mod
 import { GeneratorPanel } from './generator-panel'
 import { generator, generatorActions, generatorCatalog } from './generator-ui'
 import { generatorForNode } from './generators'
+import { ao, aoActions, aoAvailability, type AoQuality } from './ao-ui'
 import { appendNotice, removeNotice, type Notice } from './notices'
 import type { RepairItem, RepairModel } from './repair-model'
 
@@ -183,6 +184,7 @@ function App() {
           ) : (
             <>
               <Repairs />
+              <AoBake />
               <Explorer />
               <Inspector />
             </>
@@ -290,6 +292,77 @@ function ManualEntry({ item, disabled }: { item: RepairItem; disabled: boolean }
         Apply
       </button>
     </form>
+  )
+}
+
+function AoBake() {
+  if (!documentEditable.value) return null
+  const state = ao.value
+  const availability = aoAvailability.value
+  const busy = state.phase === 'baking'
+  const percent = Math.round(Math.min(1, Math.max(0, state.progress)) * 100)
+  return (
+    <section class="ao-bake" aria-labelledby="ao-bake-heading" aria-label="Ambient occlusion">
+      <h2 id="ao-bake-heading">Ambient occlusion</h2>
+      <div class="ao-controls">
+        <label class="ao-quality">
+          <span>Quality</span>
+          <select
+            data-ao-quality
+            value={state.quality}
+            disabled={busy}
+            onChange={(event) =>
+              aoActions.current?.setQuality(event.currentTarget.value as AoQuality)
+            }
+          >
+            <option value="draft">Draft</option>
+            <option value="preview">Preview</option>
+            <option value="final">Final</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          data-action="bake-ao"
+          disabled={!availability.enabled || busy}
+          onClick={() => aoActions.current?.bake()}
+        >
+          {busy ? 'Baking…' : 'Bake AO'}
+        </button>
+      </div>
+      {busy ? (
+        <div class="ao-progress">
+          <progress data-ao-progress max={1} value={state.progress}>
+            {percent}%
+          </progress>
+          <span>{percent}%</span>
+          <button type="button" data-action="cancel-ao" onClick={() => aoActions.current?.cancel()}>
+            Cancel
+          </button>
+        </div>
+      ) : null}
+      {!availability.enabled && !busy ? (
+        <p class="ao-reason" data-ao-reason>
+          {availability.reason ?? 'Ambient occlusion is unavailable for this document.'}
+        </p>
+      ) : null}
+      {state.result ? (
+        <p class="ao-result" data-ao-result>
+          {state.result.width}×{state.result.height} atlas · {state.result.triangles} triangles ·{' '}
+          {state.result.charts} charts · TEXCOORD_{state.result.uvSet}
+          {state.result.droppedTriangles > 0
+            ? ` · ${state.result.droppedTriangles} dropped triangles`
+            : ''}
+          {state.result.skippedPrimitives > 0
+            ? ` · ${state.result.skippedPrimitives} skipped primitives`
+            : ''}
+        </p>
+      ) : null}
+      {state.error ? (
+        <p class="ao-error" role="status">
+          {state.error}
+        </p>
+      ) : null}
+    </section>
   )
 }
 

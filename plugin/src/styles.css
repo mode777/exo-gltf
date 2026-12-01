@@ -225,6 +225,97 @@ body {
   margin-top: 6px;
 }
 
+.ao-bake {
+  flex: 0 0 auto;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ao-bake h2 {
+  margin: 0 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--muted);
+}
+
+.ao-controls {
+  display: flex;
+  align-items: end;
+  gap: 6px;
+}
+
+.ao-quality {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ao-quality select {
+  min-width: 0;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.ao-controls button,
+.ao-progress button {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ao-controls button:hover:not(:disabled),
+.ao-progress button:hover:not(:disabled) {
+  border-color: var(--accent);
+}
+
+.ao-controls button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ao-progress {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.ao-progress progress {
+  flex: 1 1 auto;
+  min-width: 0;
+  accent-color: var(--accent);
+}
+
+.ao-reason,
+.ao-result,
+.ao-error {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.ao-error {
+  color: var(--error);
+}
+
 .explorer {
   flex: 1 1 40%;
 }
