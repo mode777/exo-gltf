@@ -24,7 +24,7 @@
 
 - [x] 4.1 Run the plugin typecheck, full Vitest suite and production build.
 - [x] 4.2 Run the full Playwright suite against the deployed Exo shell on the verification server (16 passed, 3 environment-dependent skips).
-- [ ] 4.3 Deploy `0.5.0`, verify the deployed manifest/panel and update the verification record.
+- [x] 4.3 Deploy `0.5.0`, verify the deployed manifest/panel and update the verification record (workflow 46749827903).
 
 ## Archive
 

@@ -57,8 +57,27 @@ Covered:
   file attaches the panel to the new instance.
 - The picker opens from the panel and the editor reads the chosen path.
 
-## Not yet verified
+## Deployment
 
-- Deployment of `0.5.0` to GitHub Pages and the deployed-manifest check.
+GitHub Actions workflow
+[46749827903](https://github.com/mode777/exo-gltf/actions/runs/46749827903)
+passed all jobs (`build`, `e2e-local`, `deploy`, `e2e-deployed`).
+
+Deployed artifact check:
+
+```text
+manifest version        0.5.0
+manifest engines.exo    >=0.11.0
+panel                   structure / secondary / panel.html
+companionPanels         ["structure"]
+permissions             workspace:read, workspace:write, events:subscribe
+
+panel.html              200
+editor.html             200
+plugin.html             200
+```
+
+## Not verified here
+
 - Real Polyfork and Electric Pallet Stacker fixtures (environment variables
   were not configured); the synthetic TENON paths are covered.

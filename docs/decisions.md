@@ -501,7 +501,10 @@ persistence for free, and leaves the editor frame responsible only for the
 **Status.** Agreed 2026-12-01 (owner request). Implemented in the
 `exo-side-panel` change with the vendored SDK refreshed unmodified to
 `1.11.0`; unit/build gates and the full Playwright suite pass against the
-deployed shell `0.13.0`. Release `0.5.0` is pending deployment.
+deployed shell `0.13.0`. Released as plugin `0.5.0` and deployed in
+workflow 46749827903; the deployed manifest reports the secondary
+`structure` panel, `companionPanels`, engine `>=0.11.0` and the unchanged
+permission set.
 
 ## Open items
 
@@ -527,7 +530,8 @@ deployed shell `0.13.0`. Release `0.5.0` is pending deployment.
   intents, active-editor following and lazy group loading. D-29 records the
   decision; the `exo-side-panel` change carries the spec delta. Permissions
   and save/consent behavior are unchanged; the engine floor rises to
-  `>=0.11.0`. Plugin `0.5.0`.
+  `>=0.11.0`. Released as plugin `0.5.0` and deployed in workflow
+  46749827903.
 
 - 2026-12-01 (2) Preview stage: added a theme-aware ground plane and a
   shadow-casting directional key light with asset-scaled shadow bounds,

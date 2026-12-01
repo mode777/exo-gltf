@@ -212,8 +212,9 @@ reports version `0.4.0`.
 
 ## Post-M5 — shell side panel
 
-**Status.** Implemented, unit/build verified and e2e-verified against the
-deployed shell on 2026-12-01; deployment as plugin `0.5.0` is pending.
+**Status.** Delivered and deployed as plugin `0.5.0` on 2026-12-01
+(workflow 46749827903), after unit/build and full e2e verification against
+the deployed shell.
 
 **Goal.** Make the inspector a real workbench surface instead of an `<aside>`
 inside the editor iframe.

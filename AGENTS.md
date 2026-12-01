@@ -68,7 +68,8 @@ editor remains the only document/save owner; the panel follows the active
 editor over serialisable local-event snapshots and targeted intents. The
 vendored SDK is refreshed unmodified to `1.11.0`, the engine floor is
 `>=0.11.0`, and permissions/consent are unchanged. Unit/build and the full
-e2e suite pass; deployment as `0.5.0` is pending.
+e2e suite pass; deployed as plugin `0.5.0` in workflow 46749827903. Only
+the archive remains.
 
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting
