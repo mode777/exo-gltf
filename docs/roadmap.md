@@ -158,8 +158,9 @@ unit, build and full e2e suites pass.
 
 ## M5 — Ambient-occlusion bake
 
-**Status.** Implementation complete in the active OpenSpec change
-`m5-ao-bake` on 2026-12-01; deployed-shell verification and archive remain.
+**Status.** Delivered and deployed on 2026-12-01 as plugin `0.3.0`
+(workflow 46650668534); `openspec/changes/m5-ao-bake` remains active until
+archive.
 
 **Goal.** Let users bake ambient occlusion for an opened glTF/GLB and save it
 inside the same container as a standard glTF `occlusionTexture` on

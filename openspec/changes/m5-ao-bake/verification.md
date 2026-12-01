@@ -51,9 +51,21 @@ in the GLB, a successful reopen of the saved GLB with AO still on
 `TEXCOORD_1`, and data URIs for every buffer/image in the embedded `.gltf`
 save.
 
+## Deployment
+
+- Commit `e9e6a5f` pushed to `main`; workflow
+  [46650668534](https://github.com/mode777/exo-gltf/actions/runs/46650668534)
+  completed successfully (build, local e2e, deploy, deployed e2e).
+- `https://mode777.github.io/exo-gltf/exo-manifest.json` now reports `0.3.0`.
+- The deployed editor bundle references both wasm assets and both return
+  HTTP 200:
+  - `/exo-gltf/assets/lightmapper-D9OG6KBx.wasm`
+  - `/exo-gltf/assets/xatlas-Ck2pTTeT.wasm`
+
 ## Not yet verified
 
-- The deployed Exo shell (GitHub Pages) section flow, Save round trip and
-  instance/skin behavior on real workspace assets. This needs the deployed
-  plugin after merging.
+- Manual AO interaction in the deployed Exo shell on a real workspace asset
+  (the deployed e2e suite covers preview, explorer, relink and TENON flows but
+  has no AO-specific browser test).
 - Browser performance on large assets; the smoke uses a four-triangle scene.
+- Instance/skin behavior in a real viewer beyond the synthetic unit coverage.

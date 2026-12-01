@@ -458,7 +458,7 @@ step.
   pipeline, fixed `TEXCOORD_1` output with a collision guard, xref write-back,
   grayscale PNG encoding, self-contained `.gltf`/GLB saves, bake revisions and
   the sidebar section. D-20 to D-27 record the decisions; m5-ao-bake is the
-  active OpenSpec change.
+  active OpenSpec change. Deployed as plugin `0.3.0` in workflow 46650668534.
 
 - 2026-11-30 (3) Generator toggle scroll fix (0.2.2): made the boolean
   switch the hidden checkbox's positioning context so focusing it scrolls

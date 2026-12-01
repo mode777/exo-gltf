@@ -53,8 +53,8 @@ M5 (`m5-ao-bake`, active 2026-12-01) adds ambient-occlusion baking with
 `lightmap-studio@0.2.0`, fixed `TEXCOORD_1` output, xref-safe write-back and
 self-contained saves. D-20 to D-27 record the engine, extraction/write-back,
 UV-set policy, PNG format, save rule, revision lifecycle and UI. The change
-is implemented and unit/headless verified; deployed-shell verification and
-archive remain.
+is implemented, unit/headless verified and deployed as plugin `0.3.0`; only
+the archive remains.
 
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting
