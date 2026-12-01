@@ -456,8 +456,9 @@ asset bounds avoids fixed-size assumptions that break on millimetre- or
 kilometre-scale models.
 
 **Status.** Agreed 2026-12-01 (owner request). Implemented in the
-`preview-ground-and-shadows` change and released as plugin `0.4.0`; no
-permission, manifest, document, save or consent changes.
+`preview-ground-and-shadows` change and deployed as plugin `0.4.0` in
+workflow 46661582127; no permission, manifest, document, save or consent
+changes.
 
 ## Open items
 
@@ -480,7 +481,8 @@ permission, manifest, document, save or consent changes.
   shadow-casting directional key light with asset-scaled shadow bounds,
   unit coverage and headless visual verification. D-28 records the
   decision; the `preview-ground-and-shadows` change carries the spec delta.
-  Preview-only; no document, save, permission or consent change.
+  Preview-only; no document, save, permission or consent change. Released
+  as plugin `0.4.0` and deployed in workflow 46661582127.
 
 - 2026-12-01 M5 ambient-occlusion bake: added the `lightmap-studio` bake
   pipeline, fixed `TEXCOORD_1` output with a collision guard, xref write-back,

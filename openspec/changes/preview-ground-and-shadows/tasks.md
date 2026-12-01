@@ -13,5 +13,5 @@
 
 ## Workflow follow-up
 
-- Bump the plugin version and deploy when this change is released.
+- [x] Bump the plugin to `0.4.0`, deploy it, and verify the deployed manifest and full e2e jobs (workflow 46661582127).
 - Archive the change after review and sync the `gltf-preview` delta into the main spec.

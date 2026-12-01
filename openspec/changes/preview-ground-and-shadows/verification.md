@@ -34,7 +34,19 @@ Captured screenshots (temporary, not committed) confirmed:
 - `BoxTextured.gltf` shows the cast shadow in the dark theme and the
   theme-specific ground color after switching to the light theme.
 
-## Not covered in this run
+## Release
 
-- A full deployed-shell e2e sweep (only the two affected specs were run).
-- Deployment and the plugin version bump; tracked as a workflow follow-up.
+- Plugin version bumped to `0.4.0` in `plugin/package.json`, the public
+  manifest, the lockfile and the manifest test.
+- Commit `9014a61` pushed to `main`; workflow **46661582127** completed
+  successfully:
+  - build: unit suite (225 tests) and production build — pass
+  - e2e-local: full suite against the local build — pass
+  - deploy: GitHub Pages — pass
+  - e2e-deployed: full suite against the deployed build — pass
+- `https://mode777.github.io/exo-gltf/exo-manifest.json` now reports
+  `0.4.0`, and `plugin.html` is served with HTTP 200.
+
+## Not covered
+
+- Archive and main-spec sync, which remain the follow-up after review.
