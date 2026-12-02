@@ -246,7 +246,8 @@ glTF tabs switch correctly; the full unit/build/e2e gates pass.
 
 **Status.** Delivered and deployed as plugin `0.7.0` on 2026-12-02 (workflow
 46863753414), after unit/build and targeted UV/atlas e2e verification against
-the deployed shell.
+the deployed shell. Follow-up `0.7.1` (workflow 46866699872) added 0 and 1
+texel padding options.
 
 **Goal.** Make atlas packing and UV layouts inspectable, and make the
 density/padding trade-off controllable.

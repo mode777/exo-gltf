@@ -125,7 +125,7 @@ padding/utilization in the result. `atlas-density.test.ts` verifies that lower
 padding or density shrinks a many-chart atlas, including padding 0; the panel
 tests cover the control and summary. xatlas defines padding as whole texels, so
 0 and 1 are the tightest options. Released as plugin `0.7.0`; the 0/1 additions
-follow in `0.7.1`.
+follow in `0.7.1`, deployed in workflow 46866699872.
 
 ## Not yet verified
 

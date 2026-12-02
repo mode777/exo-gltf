@@ -100,6 +100,20 @@ Running 2 tests using 1 worker
   the deployed panel bundle contains **Padding** and **View atlas**, the
   editor bundle contains `uv-view-panel`, and both pages return HTTP 200.
 
+### 0.7.1 padding follow-up
+
+- Added 0 and 1 texel options. `lightmap-studio` rejects fractional padding
+  with `atlas padding 0.5 must be an integer in [0, 64]`; xatlas padding is a
+  whole-texel count.
+- The AO e2e test now selects padding 0 and asserts `padding 0` in both the
+  result and the atlas status. The captured view showed a 24×16 atlas for
+  `BoxTextured.gltf` at 4 texels/unit, down from 32×20 at padding 2.
+- Commit `597ddb9` pushed to `main`; workflow
+  [46866699872](https://github.com/mode777/exo-gltf/actions/runs/46866699872)
+  passed build, local e2e, deploy and deployed e2e.
+- The deployed manifest reports `0.7.1` and the deployed panel bundle still
+  exposes **Padding** and **View atlas**.
+
 ## Not yet verified
 
 - Archive and main-spec sync, which remain the follow-up after review.

@@ -62,8 +62,8 @@ Post-M5 (`uv-atlas-view`) adds an editor `3D | UV` switch backed by a canvas
 2D UV/texture view, colored chart boundaries, zoom/pan and atlas statistics,
 plus an AO **View atlas** action and a user-controlled chart-padding setting
 (D-31 to D-33). It is preview-only: no manifest, permission, document or save
-change. Released as plugin `0.7.0` in workflow 46863753414; only the archive
-remains.
+change. Released as plugin `0.7.1` in workflow 46866699872 (0.7.0 added the
+view; 0.7.1 added 0/1 texel padding); only the archive remains.
 
 Post-M5 (`preview-ground-and-shadows`) adds a theme-aware ground plane and a
 shadow-casting directional key light with asset-scaled shadow bounds (D-28).

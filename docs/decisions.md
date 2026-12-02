@@ -552,7 +552,8 @@ dilation.
 
 **Status.** Agreed 2026-12-02 (owner request), together with D-32/D-33.
 Implemented in `uv-atlas-view`; released as plugin `0.7.0` and deployed in
-workflow 46863753414. The 0/1 options follow up in `0.7.1`.
+workflow 46863753414. The 0/1 options follow up in `0.7.1`, deployed in
+workflow 46866699872.
 
 ### D-32 UV view — canvas 2D over the document model
 
@@ -614,7 +615,8 @@ released as plugin `0.7.0` and deployed in workflow 46863753414.
   padding select. `lightmap-studio`/xatlas use whole-texel padding, so
   fractional values are rejected; 0 and 1 are the tightest available settings.
   The hint and result warning now call out the dilation trade-off. D-31
-  records the range; released as plugin `0.7.1`.
+  records the range; released as plugin `0.7.1` and deployed in workflow
+  46866699872.
 
 - 2026-12-02 (2) UV/atlas view and AO padding: added a canvas 2D `3D | UV`
   editor switch with UV-set/texture selection, colored chart boundaries,
