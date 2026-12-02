@@ -73,12 +73,12 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed. The version is `0.8.0` from the generator-apply change
-(2026-12-02; the UV/atlas view shipped `0.7.1`, the shell side panel
-`0.5.0`, the preview stage `0.4.0`, M5 `0.3.0`, M4 `0.2.0` and its
-`0.2.1`/`0.2.2` patches); the id, name and publisher are unchanged, and
-the permission set is still `workspace:read`, `workspace:write` and
-`events:subscribe`.
+is MIT-licensed. The version is `0.8.1` from the generator-apply change
+(2026-12-02; 0.8.0 shipped apply and 0.8.1 keeps source approval across it;
+the UV/atlas view shipped `0.7.1`, the shell side panel `0.5.0`, the preview
+stage `0.4.0`, M5 `0.3.0`, M4 `0.2.0` and its `0.2.1`/`0.2.2` patches); the
+id, name and publisher are unchanged, and the permission set is still
+`workspace:read`, `workspace:write` and `events:subscribe`.
 
 ### D-04 3D engine — three.js (WebGL2)
 
@@ -651,8 +651,8 @@ generator apply. Reparsing for a relink would discard the applied subtree, and
 a `.gltf` with new external sidecars cannot be written by the plugin.
 
 **Status.** Agreed 2026-12-02 (owner request). Implemented in
-`m6-tenon-apply`; released as plugin `0.8.0` and deployed in workflow
-46881350860.
+`m6-tenon-apply`; released as plugin `0.8.1` (0.8.0 shipped the initial apply;
+0.8.1 keeps source approval across it) and deployed in workflow 46883670044.
 
 ## Open items
 
@@ -674,7 +674,9 @@ a `.gltf` with new external sidecars cannot be written by the plugin.
   generic document revision; relink/revert are refused while an applied
   generator or bake is unsaved. D-34 to D-36 record the decisions;
   `m6-tenon-apply` carries the spec deltas. Released as plugin `0.8.0` and
-  deployed in workflow 46881350860.
+  deployed in workflow 46881350860. Patch `0.8.1` remaps the generator source
+  approval after Apply so later live rebuilds do not ask for consent again;
+  deployed in workflow 46883670044.
 
 - 2026-12-02 (3) Tight AO padding: added 0 and 1 texel options to the chart
   padding select. `lightmap-studio`/xatlas use whole-texel padding, so

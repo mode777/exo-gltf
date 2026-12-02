@@ -13,7 +13,7 @@ origin are unchanged.
 |---|---|
 | `npm test --workspace plugin` | 36 files, 257 tests passed |
 | `npm run typecheck --workspace plugin` | passed |
-| `npm run build --workspace plugin` | passed; editor 997.51 kB minified / 276.55 kB gzip |
+| `npm run build --workspace plugin` | passed; editor 997.57 kB minified / 276.58 kB gzip |
 | `openspec validate m6-tenon-apply --strict` | passed |
 
 New unit coverage:
@@ -41,7 +41,9 @@ The targeted TENON tests cover:
 1. Preview rebuilds stay preview-only: Save keeps the baseline bytes and the
    tab clean.
 2. Apply → `Applied — unsaved`, dirty tab and applied notice; Ctrl+S writes a
-   changed GLB and clears the dirty state; the panel reports `Applied`.
+   changed GLB and clears the dirty state; the panel reports `Applied`. A
+   later live rebuild after apply reuses the source approval instead of
+   showing the consent dialog again.
 3. Hash mismatch keeps the baked preview and reports the failure.
 4. Sandbox execution and the vendored `ConvexGeometry` addon.
 
@@ -58,10 +60,12 @@ and preview refresh did not regress the bake flow.
 
 ## Deployment
 
-Published as plugin `0.8.0` in workflow
-[46881350860](https://github.com/mode777/exo-gltf/actions/runs/46881350860):
-build, local e2e, Pages deploy and deployed-shell e2e all passed. The deployed
-manifest reports `0.8.0`; permissions and consent are unchanged.
+Published as plugin `0.8.1` in workflow
+[46883670044](https://github.com/mode777/exo-gltf/actions/runs/46883670044):
+build, local e2e, Pages deploy and deployed-shell e2e all passed. `0.8.0`
+shipped the initial apply; `0.8.1` keeps the source approval when the wrapper
+index changes. The deployed manifest reports `0.8.1`; permissions and consent
+are unchanged.
 
 ## Not run
 

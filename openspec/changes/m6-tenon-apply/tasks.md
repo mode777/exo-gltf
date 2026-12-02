@@ -26,4 +26,4 @@
 - [x] 4.2 Targeted TENON e2e passes on the verification server: preview-only save stays byte-identical; Apply marks the tab dirty, then Ctrl+S writes a changed, reopenable file.
 - [x] 4.3 Full e2e suite passes (19 passed, 3 skipped real-fixture tests) on the verification server.
 - [x] 4.4 Update `docs/decisions.md`, `docs/roadmap.md`, `AGENTS.md` and the change verification notes.
-- [x] 4.5 Deploy through the Pages workflow and verify the deployed manifest and Apply flow. Deployed as plugin `0.8.0` in workflow 46881350860.
+- [x] 4.5 Deploy through the Pages workflow and verify the deployed manifest and Apply flow. Released as plugin `0.8.1` (0.8.0 shipped apply, 0.8.1 keeps source approval across it) in workflow 46883670044.

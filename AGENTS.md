@@ -86,9 +86,10 @@ baked children, writes `parameters.values`, preserves unknown payload fields
 and marks the tab dirty without saving. The applied mesh is then available to
 the AO bake, Save and Save As; `.gltf` saves embed generated resources. D-34
 to D-36 record the atomic apply, the current-preview rule and the generic
-document revision. The plugin version is `0.8.0`; deployed in workflow
-46881350860 after unit/build, local e2e and deployed-shell e2e passed. Only
-the archive remains.
+document revision. The plugin version is `0.8.1`; deployed in workflow
+46883670044 after unit/build, local e2e and deployed-shell e2e passed (0.8.0
+shipped the initial apply; 0.8.1 keeps source approval across the apply).
+Only the archive remains.
 
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting
