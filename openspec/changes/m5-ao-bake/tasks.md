@@ -2,7 +2,7 @@
 
 ## 1. Dependency and build assets
 
-- [x] 1.1 Install `lightmap-studio@^0.2.0` in `plugin/package.json`, refresh the root lockfile, and verify `npm ls lightmap-studio` resolves 0.2.0 with `xref`, padding and degenerate-triangle support in its published types
+- [x] 1.1 Install `lightmap-studio@^0.3.0` in `plugin/package.json`, refresh the root lockfile, and verify `npm ls lightmap-studio` resolves 0.3.0 with `xref`, padding, degenerate-triangle and texels-per-unit density support in its published types
 - [x] 1.2 Run `npm run build --workspace plugin` and verify the emitted `dist/assets/` contains both `xatlas` and `lightmapper` wasm assets referenced by the bundle
 
 ## 2. Pure bake document model
@@ -18,7 +18,7 @@
 
 ## 4. Editor integration and UI
 
-- [x] 4.1 Add the AO UI state/actions and sidebar section (quality select, bake/cancel, progress, result and disabled reasons) in `app.tsx`/`styles.css`; verify with jsdom component tests for eligible, read-only, unresolved and running states
+- [x] 4.1 Add the AO UI state/actions and sidebar section (quality select, texels-per-unit control, bake/cancel, progress, result and disabled reasons) in `app.tsx`/`styles.css`; verify with jsdom component tests for eligible, read-only, unresolved and running states
 - [x] 4.2 Implement browser bake orchestration in `editor.ts`: eligibility, plan/apply, AbortController, progress throttling, notices, dirty/explorer refresh and preview reload; verify typecheck plus a headless bake smoke on the verification server
 
 ## 5. Verification and documentation
@@ -26,6 +26,12 @@
 - [x] 5.1 Add fixtures/tests for a `.gltf` with external buffer and a GLB: bake, save, reopen and assert `occlusionTexture`, a second UV set, preserved `TEXCOORD_0` and embedded resources
 - [x] 5.2 Run the full plugin gate (`npm run typecheck`, `npm test`, `npm run build`) and a headless bake/export verification; record evidence in the change
 - [x] 5.3 Record D-20..D-27 in `docs/decisions.md`, add M5 to `docs/roadmap.md`, update `plugin/README.md` and the root `AGENTS.md` status, and verify the documented commands/settings match the code
+
+## 6. Texel-density atlas (follow-up)
+
+- [x] 6.1 Upgrade `lightmap-studio` to `^0.3.0` and switch `bakeAo` from `atlas.size` to `atlas.texelsPerUnit`, keeping 8-texel padding and one bounce
+- [x] 6.2 Add the shell-panel **Texels/unit** control (default 16, 0.1–512), the `set-ao-texels-per-unit` intent, editor validation, and the effective density in the result summary; verify with jsdom and state tests
+- [x] 6.3 Run typecheck, the full unit suite, the production build and the headless AO smoke; confirm the density-mode atlas reports the requested 16 texels/unit
 
 ## Workflow follow-up
 

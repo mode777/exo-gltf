@@ -12,15 +12,15 @@ self-contained and readable by ordinary glTF 2.0 viewers.
 
 The plugin SHALL show an ambient-occlusion section for an editable, fully
 resolved document and SHALL offer a bake action together with a quality preset
-choice (`draft`, `preview`, `final`). The action SHALL be unavailable while the
-document is read-only, has unresolved external references, has no bakeable
-triangle geometry, has a conflicting `TEXCOORD_1` use, or a bake is already
-running.
+choice (`draft`, `preview`, `final`) and a texels-per-unit density control. The
+action SHALL be unavailable while the document is read-only, has unresolved
+external references, has no bakeable triangle geometry, has a conflicting
+`TEXCOORD_1` use, or a bake is already running.
 
 #### Scenario: Eligible document
 
 - **WHEN** an editable document with resolved resources and triangle meshes is open
-- **THEN** the ambient-occlusion section shows the quality preset and an enabled bake action
+- **THEN** the ambient-occlusion section shows the quality preset, density control and an enabled bake action
 
 #### Scenario: Missing reference
 
@@ -166,15 +166,27 @@ the existing save contract and conflict handling.
 
 ### Requirement: Bake settings are bounded and deterministic
 
-The plugin SHALL use the selected quality preset with a 1024² atlas, 8-texel
-chart padding and one bounce by default, SHALL apply the same settings to
-repeated bakes, and SHALL produce identical AO bytes for the same document and
-settings.
+The plugin SHALL size the shared atlas by the selected texel density, SHALL
+offer a numeric density control defaulting to 16 texels per world unit, SHALL
+use 8-texel chart padding and one bounce by default, SHALL apply the same
+settings to repeated bakes, and SHALL produce identical AO bytes for the same
+document and settings. The result SHALL report the effective density after the
+studio's maximum-atlas-size cap.
 
 #### Scenario: Default settings
 
-- **WHEN** the user bakes without changing the preset
-- **THEN** the bake uses the `preview` preset, a 1024×1024 atlas, 8-texel padding and one bounce
+- **WHEN** the user bakes without changing the controls
+- **THEN** the bake uses the `preview` preset, 16 texels per unit, 8-texel padding and one bounce
+
+#### Scenario: Density control
+
+- **WHEN** the user sets the density to 32 texels per unit and bakes
+- **THEN** the atlas is packed at that density and the result reports the effective density
+
+#### Scenario: Maximum atlas size
+
+- **WHEN** the requested density would produce an atlas larger than the studio cap
+- **THEN** the bake reduces the density deterministically and the result reports the effective value
 
 #### Scenario: Repeated bake
 
@@ -184,4 +196,4 @@ settings.
 #### Scenario: Draft preset
 
 - **WHEN** the user selects `draft`
-- **THEN** the atlas uses the draft resolution while the padding and single-bounce AO rule stay in effect
+- **THEN** the sampling profile changes while the chosen density, padding and single-bounce AO rule stay in effect

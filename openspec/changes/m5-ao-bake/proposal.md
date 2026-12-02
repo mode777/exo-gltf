@@ -25,9 +25,9 @@ into the editor.
   the saved document so the result is self-contained in one file.
 - Mark the document dirty after baking, refresh the explorer/preview, and use
   the existing save contract. The AO remains an ordinary document edit.
-- Bake settings default to the `preview` preset, a 1024² atlas, 8-texel chart
-  padding and one bounce; the preset is selectable (`draft`, `preview`,
-  `final`).
+- Bake settings default to the `preview` preset, a 16-texels-per-unit atlas
+  density, 8-texel chart padding and one bounce; the preset and density are
+  selectable (`draft`, `preview`, `final`, and 0.1–512 texels/unit).
 - Refuse to bake while external references are unresolved or the document is
   read-only, refuse when another texture already occupies `TEXCOORD_1`, and
   refuse to relink (which reparses the source) while an unsaved bake would be
@@ -48,10 +48,10 @@ into the editor.
 
 ## Impact
 
-- `lightmap-studio@^0.2.0` (and its `xatlas-wasm` / `lightmapper-wasm`
-  assets) in `plugin/`. The published `0.2.0` build carries the `xref`,
-  chart-padding and degenerate-triangle support this change needs; no
-  vendoring is required.
+- `lightmap-studio@^0.3.0` (and its `xatlas-wasm` / `lightmapper-wasm`
+  assets) in `plugin/`. The published `0.3.0` build carries the `xref`,
+  chart-padding, degenerate-triangle and texels-per-unit density support this
+  change needs; no vendoring is required.
 - New pure modules for AO input extraction, result application and PNG
   encoding, plus browser/WebGL bake orchestration.
 - `plugin/src/editor.ts`: bake lifecycle, dirty tracking, preview refresh,

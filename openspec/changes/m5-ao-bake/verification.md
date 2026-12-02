@@ -62,6 +62,32 @@ save.
   - `/exo-gltf/assets/lightmapper-D9OG6KBx.wasm`
   - `/exo-gltf/assets/xatlas-Ck2pTTeT.wasm`
 
+## 2026-12-02 follow-up — texel-density atlas
+
+- `npm ls lightmap-studio --workspace plugin` → `lightmap-studio@0.3.0`.
+- Published `0.3.0` types inspected: `BakeInput.atlas.texelsPerUnit`,
+  `UnwrapOptions.texelsPerUnit`, `AtlasMetadata.texelsPerUnit`, `maxSize` and
+  the preset densities are present; `size` and `texelsPerUnit` are mutually
+  exclusive.
+- `npm run typecheck --workspace plugin` → success.
+- `npm test --workspace plugin` → 32 files, 240 tests passed (2026-12-02).
+  New coverage: `ao-ui.test.ts` (density normalization, default and reset
+  preservation) and `panel-app.test.tsx` (density input dispatches the
+  intent, result summary shows the effective density).
+- `npm run build --workspace plugin` → success. Editor bundle 938.17 kB
+  minified / 258.34 kB gzip; both wasm assets still emitted
+  (`lightmapper-D9OG6KBx.wasm` 44.68 kB, `xatlas-Ck2pTTeT.wasm` 173.40 kB).
+- Headless bake/export smoke on the verification server (chrome-headless-shell
+  131, ANGLE SwiftShader), built with `vite.ao-smoke.config.ts`:
+
+  ```json
+  {"ok":true,"atlas":"120x68","texelsPerUnit":16,"triangles":4,"dropped":0,"charts":2,"uvSet":1,"glbBytes":12280,"gltfBytes":17507,"images":2}
+  ```
+
+  The atlas is now rectangular and density-derived rather than a fixed
+  512/1024 square; the smoke reaches `scene.atlas.texelsPerUnit === 16`, and
+  the `occlusionTexture`/`TEXCOORD_1`/embedded-resource assertions still pass.
+
 ## Not yet verified
 
 - Manual AO interaction in the deployed Exo shell on a real workspace asset

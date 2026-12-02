@@ -506,6 +506,29 @@ workflow 46749827903; the deployed manifest reports the secondary
 `structure` panel, `companionPanels`, engine `>=0.11.0` and the unchanged
 permission set.
 
+### D-30 AO atlas density — texels-per-unit control
+
+**Decision.** The AO bake sizes its shared atlas by density instead of a
+fixed resolution. `lightmap-studio` is upgraded to `^0.3.0`, whose
+`atlas.texelsPerUnit` packs the smallest rectangle for the scene at that
+density; the default is 16 texels per world unit (glTF linear units are
+metres). The side panel adds a numeric **Texels/unit** control beside the
+quality select, with a 0.1–512 range and 16 as the default. Quality stays an
+independent sampling preset; changing it does not reset the density. The
+studio's default 4096-pixel cap still applies, and the result summary reports
+the effective density after any cap. Chart padding stays 8 texels and the AO
+bake stays at one bounce.
+
+**Rationale.** Fixed 512/1024 atlases over-allocate small props and
+under-allocate large scenes. Density tracks scene scale, yields rectangular
+non-power-of-two atlases, and matches the upstream lightmap-studio showcase.
+Keeping quality independent lets users trade sampling quality against atlas
+density rather than coupling both.
+
+**Status.** Agreed 2026-12-02 (owner request). Implemented in the
+`m5-ao-bake` change; supersedes D-20's `0.2.0` engine pin for the density API
+and D-27's fixed-atlas default. Not yet released.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -522,6 +545,13 @@ permission set.
   dependency.
 
 ## Change log
+
+- 2026-12-02 AO atlas density: upgraded `lightmap-studio` to `0.3.0` and
+  replaced the fixed 512/1024 atlas with `atlas.texelsPerUnit`, exposed as a
+  numeric **Texels/unit** control (default 16, 0.1–512) in the shell side
+  panel. The result summary shows the effective density after the studio's
+  4096 cap. D-30 records the decision; the `m5-ao-bake` change carries the
+  spec delta. Not yet released.
 
 - 2026-12-01 (3) Shell side panel: moved the Structure, Inspector, Reference
   repairs, Ambient occlusion and TENON generator UI out of the editor iframe

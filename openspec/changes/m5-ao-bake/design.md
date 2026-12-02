@@ -34,17 +34,18 @@ The plugin's manifest, permissions, editor glob and hosting are unchanged.
 
 ## Decisions
 
-### D-20 Use `lightmap-studio@^0.1.0` as the bake engine
+### D-20 Use `lightmap-studio@^0.3.0` as the bake engine
 
 The alternative was to copy the showcase's three.js extraction/rebuild/export
 pipeline. That would duplicate a tested library and re-export through
 `GLTFExporter`, which would replace the gltf-transform document and lose
 extensions/extras. `lightmap-studio` is engine-agnostic and its `bake()` result (atlas UVs,
 lightmap, xref) is exactly the input needed for a gltf-transform write-back.
-The published `0.2.0` build carries the `xref`, chart padding option and
-degenerate-triangle handling that this change depends on, so it is installed
-as an ordinary npm dependency. Its wasm dependencies stay ordinary npm
-packages, and Vite emits the wasm assets beside the plugin bundle.
+The published `0.3.0` build carries the `xref`, chart padding option,
+degenerate-triangle handling and texels-per-unit atlas sizing that this change
+depends on, so it is installed as an ordinary npm dependency. Its wasm
+dependencies stay ordinary npm packages, and Vite emits the wasm assets beside
+the plugin bundle.
 
 ### D-21 Extract from the gltf-transform document, not the viewport
 
@@ -124,19 +125,35 @@ asks for save or reload. Save success copies the saved bytes back into
 ### D-27 UI: a compact sidebar section with preset, progress and cancel
 
 The control is a `section` above the structure explorer: a `select` for
-`draft|preview|final`, a **Bake AO** button, a progress bar and cancel while
-running, and a small result summary (atlas size, triangles, UV set). It is
-hidden for read-only documents and disabled with an explanation when
-references are unresolved or no triangle geometry exists. Settings are
-`preview`, 1024², padding 8, bounces 1 by default; the preset only changes the
-studio quality profile. The `Studio` instance is lazy and disposed with the
-plugin; one bake at a time.
+`draft|preview|final`, a numeric **Texels/unit** field (D-30), a **Bake AO**
+button, a progress bar and cancel while running, and a small result summary
+(atlas size, effective density, triangles, UV set). It is hidden for read-only
+documents and disabled with an explanation when references are unresolved or
+no triangle geometry exists. Settings are `preview`, 16 texels per unit,
+padding 8, bounces 1 by default; the preset changes only the sampling profile,
+not the density. The `Studio` instance is lazy and disposed with the plugin;
+one bake at a time.
+
+### D-30 Atlas density instead of a fixed resolution
+
+The bake passes `atlas.texelsPerUnit`, so xatlas packs the smallest rectangle
+that holds the scene at that density; the result may be rectangular and is not
+rounded to powers of two. The panel exposes the density as a numeric control
+(default 16, 0.1–512 texels per world unit). Quality stays an independent
+sampling preset. `atlas.maxSize` keeps the studio default of 4096, and the
+result summary reports the effective density after any cap.
+
+A fixed 512/1024 atlas either wastes memory on small props or gives large
+scenes too few texels. Density tracks scene scale, which is the behaviour the
+upstream showcase already uses. The numeric field keeps arbitrary densities
+available while the studio's cap protects the bake from oversized targets.
 
 ## Risks / Trade-offs
 
-- **Large atlases and PNG size** → default 1024² grayscale; the stored-block
-  PNG is larger than a compressed PNG but remains simple and deterministic.
-  `draft` is available for large scenes.
+- **Large atlases and PNG size** → the default is 16 texels per unit and the
+  studio caps both atlas dimensions at 4096; the stored-block PNG is larger
+  than a compressed PNG but remains simple and deterministic. `draft` and a
+  lower density are available for large scenes.
 - **Bake time vs. 5 s save contract** → the bake is asynchronous and outside
   the save handler; the save path only serializes the already-mutated document
   and remains debounced by the existing save queue.

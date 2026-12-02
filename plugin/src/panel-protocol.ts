@@ -94,6 +94,7 @@ export type PanelCommand =
   | { kind: 'bake-ao' }
   | { kind: 'cancel-ao' }
   | { kind: 'set-ao-quality'; quality: AoQuality }
+  | { kind: 'set-ao-texels-per-unit'; texelsPerUnit: number }
   | { kind: 'open-generator'; nodeIndex: number }
   | { kind: 'close-generator' }
   | { kind: 'generator-value'; key: string; value: TenonScalar }

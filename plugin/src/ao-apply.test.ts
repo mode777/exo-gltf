@@ -49,7 +49,7 @@ function studioResult(objects: UnwrappedObject[]): StudioResult {
     scene: {
       litObjects: objects,
       emissiveObjects: [],
-      atlas: { width: 4, height: 4, chartCount: 2, utilization: 0.5, padding: 8 },
+      atlas: { width: 4, height: 4, chartCount: 2, utilization: 0.5, padding: 8, texelsPerUnit: 16 },
     },
     lightmap: new Float32Array(4 * 4 * 4).fill(0.75),
     width: 4,

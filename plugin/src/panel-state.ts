@@ -50,6 +50,7 @@ export interface PanelActions {
   revert(item: PanelRepairItem): void
   applyManual(item: PanelRepairItem, path: string): void
   setAoQuality(quality: 'draft' | 'preview' | 'final'): void
+  setAoTexelsPerUnit(texelsPerUnit: number): void
   bakeAo(): void
   cancelAo(): void
   requestGroup(groupId: ExplorerCollectionId): void

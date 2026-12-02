@@ -232,6 +232,10 @@ async function createBridge(view: ViewClient): Promise<PanelBridge> {
       updateAo({ quality })
       void sendCommand({ kind: 'set-ao-quality', quality })
     },
+    setAoTexelsPerUnit(texelsPerUnit) {
+      updateAo({ texelsPerUnit })
+      void sendCommand({ kind: 'set-ao-texels-per-unit', texelsPerUnit })
+    },
     bakeAo() {
       void sendCommand({ kind: 'bake-ao' })
     },

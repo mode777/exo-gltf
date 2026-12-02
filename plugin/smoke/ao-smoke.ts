@@ -110,11 +110,15 @@ async function run(): Promise<Record<string, unknown>> {
   assert(plan.entries.length === 2, `expected 2 entries, got ${plan.entries.length}`)
 
   const result = await bakeAo(plan.inputs, {
-    settings: { quality: 'draft', atlasSize: 512, padding: 8 },
+    settings: { quality: 'draft', texelsPerUnit: 16, padding: 8 },
     signal: new AbortController().signal,
     onProgress: () => undefined,
   })
   assert(result.lightmap.length === result.width * result.height * 4, 'lightmap size mismatch')
+  assert(
+    result.scene.atlas.texelsPerUnit === 16,
+    `expected 16 texels/unit, got ${result.scene.atlas.texelsPerUnit}`,
+  )
 
   const pixels = aoPixels(result.lightmap, result.width, result.height)
   const aoPng = encodeGrayscalePng(pixels, result.width, result.height)
@@ -176,6 +180,7 @@ async function run(): Promise<Record<string, unknown>> {
   return {
     ok: true,
     atlas: `${result.width}x${result.height}`,
+    texelsPerUnit: result.scene.atlas.texelsPerUnit,
     triangles: outcome.bakedTriangles,
     dropped: outcome.droppedTriangles,
     charts: outcome.atlas.chartCount,

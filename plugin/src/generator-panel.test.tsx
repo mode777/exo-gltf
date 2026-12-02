@@ -108,6 +108,7 @@ function panelApi(overrides: Partial<PanelActions> = {}): PanelActions {
     revert: vi.fn(),
     applyManual: vi.fn(),
     setAoQuality: vi.fn(),
+    setAoTexelsPerUnit: vi.fn(),
     bakeAo: vi.fn(),
     cancelAo: vi.fn(),
     requestGroup: vi.fn(),
@@ -130,6 +131,7 @@ function snapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
       state: {
         phase: 'idle',
         quality: 'preview',
+        texelsPerUnit: 16,
         progress: 0,
         result: null,
         error: null,

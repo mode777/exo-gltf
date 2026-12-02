@@ -64,7 +64,7 @@ export async function bakeAo(meshes: MeshInput[], options: BakeAoOptions): Promi
       ambient: [0, 0, 0],
     },
     atlas: {
-      size: options.settings.atlasSize,
+      texelsPerUnit: options.settings.texelsPerUnit,
       padding: options.settings.padding,
     },
     quality: options.settings.quality as QualityPreset,

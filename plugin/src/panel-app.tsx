@@ -1,8 +1,16 @@
 /** Preact root for the shell-owned side panel. */
 
 import { render } from 'preact'
-import { useState } from 'preact/hooks'
-import { ao, aoAvailability, type AoQuality } from './ao-ui'
+import { useEffect, useState } from 'preact/hooks'
+import {
+  AO_TEXELS_PER_UNIT_MAX,
+  AO_TEXELS_PER_UNIT_MIN,
+  ao,
+  aoAvailability,
+  formatAoTexelsPerUnit,
+  normalizeAoTexelsPerUnit,
+  type AoQuality,
+} from './ao-ui'
 import type { ExplorerEntry } from './explorer-model'
 import { GeneratorPanel } from './generator-panel'
 import { generator, generatorCatalog } from './generator-ui'
@@ -167,6 +175,46 @@ function ManualEntry({ item, disabled }: { item: PanelRepairItem; disabled: bool
   )
 }
 
+function AoTexelsPerUnitField({ value, disabled }: { value: number; disabled: boolean }) {
+  const [text, setText] = useState(String(value))
+  useEffect(() => {
+    setText(String(value))
+  }, [value])
+
+  const commit = (input: HTMLInputElement) => {
+    const normalized = normalizeAoTexelsPerUnit(Number(input.value))
+    if (normalized === null) {
+      setText(String(value))
+      input.value = String(value)
+      return
+    }
+    setText(String(normalized))
+    input.value = String(normalized)
+    if (normalized !== value) panelActions.current?.setAoTexelsPerUnit(normalized)
+  }
+
+  return (
+    <label class="ao-density">
+      <span>Texels/unit</span>
+      <input
+        data-ao-texels-per-unit
+        type="number"
+        min={AO_TEXELS_PER_UNIT_MIN}
+        max={AO_TEXELS_PER_UNIT_MAX}
+        step="1"
+        title="Atlas density in texels per world unit (glTF meters)"
+        value={text}
+        disabled={disabled}
+        onInput={(event) => setText(event.currentTarget.value)}
+        onBlur={(event) => commit(event.currentTarget)}
+        onKeyDown={(event) => {
+          if (event.key === 'Enter') event.currentTarget.blur()
+        }}
+      />
+    </label>
+  )
+}
+
 function AoBake() {
   if (!panel.value?.documentEditable) return null
   const state = ao.value
@@ -192,6 +240,7 @@ function AoBake() {
             <option value="final">Final</option>
           </select>
         </label>
+        <AoTexelsPerUnitField value={state.texelsPerUnit} disabled={busy} />
         <button
           type="button"
           data-action="bake-ao"
@@ -219,8 +268,9 @@ function AoBake() {
       ) : null}
       {state.result ? (
         <p class="ao-result" data-ao-result>
-          {state.result.width}×{state.result.height} atlas · {state.result.triangles} triangles ·{' '}
-          {state.result.charts} charts · TEXCOORD_{state.result.uvSet}
+          {formatAoTexelsPerUnit(state.result.texelsPerUnit)} texels/unit · {state.result.width}×
+          {state.result.height} atlas · {state.result.triangles} triangles · {state.result.charts}{' '}
+          charts · TEXCOORD_{state.result.uvSet}
           {state.result.droppedTriangles > 0
             ? ` · ${state.result.droppedTriangles} dropped triangles`
             : ''}

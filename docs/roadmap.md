@@ -158,9 +158,10 @@ unit, build and full e2e suites pass.
 
 ## M5 — Ambient-occlusion bake
 
-**Status.** Delivered and deployed on 2026-12-01 as plugin `0.3.0`
-(workflow 46650668534); `openspec/changes/m5-ao-bake` remains active until
-archive.
+**Status.** Original scope delivered and deployed on 2026-12-01 as plugin
+`0.3.0` (workflow 46650668534). The D-30 density follow-up is implemented,
+unit/headless verified and not yet released; `openspec/changes/m5-ao-bake`
+remains active until archive.
 
 **Goal.** Let users bake ambient occlusion for an opened glTF/GLB and save it
 inside the same container as a standard glTF `occlusionTexture` on
@@ -168,11 +169,13 @@ inside the same container as a standard glTF `occlusionTexture` on
 
 Scope:
 
-- Sidebar section with `draft|preview|final`, Bake AO, progress/Cancel and a
-  result summary; defaults `preview`, 1024², padding 8, one bounce (D-27).
+- Sidebar section with `draft|preview|final`, a **Texels/unit** density
+  control (default 16, 0.1–512), Bake AO, progress/Cancel and a result
+  summary; padding 8, one bounce (D-27, D-30).
 - Extract world-space triangle geometry from the parsed gltf-transform
-  document and bake with `lightmap-studio@0.2.0` against a uniform white sky
-  and one bounce (D-20, D-21).
+  document and bake with `lightmap-studio@0.3.0` against a uniform white sky
+  and one bounce; the atlas packs at the selected density instead of a fixed
+  resolution (D-20, D-21, D-30).
 - Rebuild primitives through `UnwrappedObject.xref`, preserving UV0, colours,
   normals, tangents, skin data, morph targets and winding; clone shared meshes
   per node instance and split shared materials away from unbaked primitives
@@ -188,7 +191,8 @@ Scope:
 Exit criteria: a `.gltf` with external buffer/textures and a GLB bake, save
 and reopen with `occlusionTexture` on `TEXCOORD_1`, preserved `TEXCOORD_0` and
 embedded resources; the unit/build gates pass; a headless SwiftShader bake
-passes; the deployed shell shows the section and saves the result.
+passes and reports the requested texel density; the deployed shell shows the
+section and saves the result.
 
 ## Post-M5 — grounded preview stage
 

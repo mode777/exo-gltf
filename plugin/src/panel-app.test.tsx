@@ -36,6 +36,7 @@ function baseSnapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
       state: {
         phase: 'idle',
         quality: 'preview',
+        texelsPerUnit: 16,
         progress: 0,
         result: null,
         error: null,
@@ -93,6 +94,7 @@ function actions(overrides: Partial<PanelActions> = {}): PanelActions {
     revert: vi.fn(),
     applyManual: vi.fn(),
     setAoQuality: vi.fn(),
+    setAoTexelsPerUnit: vi.fn(),
     bakeAo: vi.fn(),
     cancelAo: vi.fn(),
     requestGroup: vi.fn(),
@@ -214,6 +216,19 @@ describe('ambient occlusion UI', () => {
     select.value = 'final'
     select.dispatchEvent(new Event('change', { bubbles: true }))
     expect(api.setAoQuality).toHaveBeenCalledWith('final')
+
+    const density = root!.querySelector('[data-ao-texels-per-unit]') as HTMLInputElement
+    expect(density.value).toBe('16')
+    density.value = '32'
+    density.dispatchEvent(new Event('input', { bubbles: true }))
+    density.dispatchEvent(new Event('blur', { bubbles: true }))
+    expect(api.setAoTexelsPerUnit).toHaveBeenCalledWith(32)
+
+    density.value = '0'
+    density.dispatchEvent(new Event('input', { bubbles: true }))
+    density.dispatchEvent(new Event('blur', { bubbles: true }))
+    expect(api.setAoTexelsPerUnit).toHaveBeenCalledTimes(1)
+    expect(density.value).toBe('16')
   })
 
   it('hides the section for a read-only document', () => {
@@ -268,6 +283,7 @@ describe('ambient occlusion UI', () => {
         triangles: 120,
         charts: 9,
         uvSet: 1,
+        texelsPerUnit: 16,
         droppedTriangles: 2,
         skippedPrimitives: 1,
         mean: 0.5,
@@ -278,6 +294,7 @@ describe('ambient occlusion UI', () => {
     mount()
 
     const text = root!.querySelector('[data-ao-result]')?.textContent ?? ''
+    expect(text).toContain('16 texels/unit')
     expect(text).toContain('1024×1024')
     expect(text).toContain('120 triangles')
     expect(text).toContain('TEXCOORD_1')

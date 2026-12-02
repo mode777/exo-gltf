@@ -82,10 +82,13 @@ covers the deployed-shell panel flow and a real Polyfork source when
 ## Ambient-occlusion bake
 
 The side panel's **Ambient occlusion** section bakes AO with
-`lightmap-studio@0.2.0` (xatlas unwrap + WebGL2 lightmapper). `draft`,
-`preview` and `final` select the studio quality profile; the bake uses a
-1024² atlas (512² for draft), 8-texel chart padding and one bounce against a
-uniform white sky. Progress and Cancel are shown while it runs.
+`lightmap-studio@0.3.0` (xatlas unwrap + WebGL2 lightmapper). `draft`,
+`preview` and `final` select the studio quality profile. The bake sizes its
+shared atlas by **Texels/unit** (default 16, 0.1–512), so small props and
+large scenes get proportional density instead of a fixed pixel budget; the
+studio's 4096-pixel cap still applies and the result summary reports the
+effective density. Chart padding is 8 texels and the AO bake uses one bounce
+against a uniform white sky. Progress and Cancel are shown while it runs.
 
 A successful bake writes a standard glTF `occlusionTexture` sampled on
 `TEXCOORD_1` onto every baked material, rebuilds the affected primitives
@@ -103,7 +106,8 @@ buffers. Relinking is refused while an unsaved bake would be lost.
 The bake is covered by unit tests for extraction, write-back, PNG encoding,
 embedded serialization and fixtures, plus a browser smoke under
 `smoke/ao-smoke.html` (built with `vite.ao-smoke.config.ts`, run with
-chrome-headless-shell on the verification server).
+chrome-headless-shell on the verification server). The smoke also asserts the
+density-mode atlas reports the requested 16 texels per unit.
 
 ## Deploy
 

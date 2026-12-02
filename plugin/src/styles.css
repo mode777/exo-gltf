@@ -283,7 +283,8 @@ body {
   gap: 6px;
 }
 
-.ao-quality {
+.ao-quality,
+.ao-density {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -293,7 +294,12 @@ body {
   font-size: 11px;
 }
 
-.ao-quality select {
+.ao-density {
+  flex: 0 1 78px;
+}
+
+.ao-quality select,
+.ao-density input {
   min-width: 0;
   padding: 3px 6px;
   border: 1px solid var(--border);
@@ -301,6 +307,11 @@ body {
   background: var(--bg);
   color: var(--text);
   font: inherit;
+}
+
+.ao-density input {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .ao-controls button,

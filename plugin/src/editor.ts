@@ -15,6 +15,7 @@ import { bakeAo, disposeAoStudio, isAbortError } from './ao-studio'
 import {
   ao,
   aoAvailability,
+  normalizeAoTexelsPerUnit,
   resetAo,
   setAoAvailability,
   setAoError,
@@ -688,6 +689,11 @@ async function main(): Promise<void> {
       case 'set-ao-quality':
         updateAo({ quality: command.quality })
         return
+      case 'set-ao-texels-per-unit': {
+        const texelsPerUnit = normalizeAoTexelsPerUnit(command.texelsPerUnit)
+        if (texelsPerUnit !== null) updateAo({ texelsPerUnit })
+        return
+      }
       case 'open-generator': {
         const instance = generatorCatalog.value.find(
           (entry) => entry.nodeIndex === command.nodeIndex,
@@ -970,7 +976,7 @@ async function main(): Promise<void> {
     const quality = ao.value.quality
     const settings: AoBakeSettings = {
       quality,
-      atlasSize: quality === 'draft' ? 512 : 1024,
+      texelsPerUnit: ao.value.texelsPerUnit,
       padding: 8,
     }
     const model = documentModel
@@ -1012,6 +1018,7 @@ async function main(): Promise<void> {
           triangles: outcome.bakedTriangles,
           charts: outcome.atlas.chartCount,
           uvSet: outcome.uvSet,
+          texelsPerUnit: outcome.atlas.texelsPerUnit,
           droppedTriangles: outcome.droppedTriangles,
           skippedPrimitives: plan.skipped.length,
           mean: result.stats.mean,

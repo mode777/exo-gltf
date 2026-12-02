@@ -50,11 +50,13 @@ record the staged scope, the raw-payload extension, the isolated three.js
 is the follow-up change.
 
 M5 (`m5-ao-bake`, active 2026-12-01) adds ambient-occlusion baking with
-`lightmap-studio@0.2.0`, fixed `TEXCOORD_1` output, xref-safe write-back and
+`lightmap-studio`, fixed `TEXCOORD_1` output, xref-safe write-back and
 self-contained saves. D-20 to D-27 record the engine, extraction/write-back,
-UV-set policy, PNG format, save rule, revision lifecycle and UI. The change
-is implemented, unit/headless verified and deployed as plugin `0.3.0`; only
-the archive remains.
+UV-set policy, PNG format, save rule, revision lifecycle and UI; D-30 upgrades
+the engine to `0.3.0` and replaces the fixed atlas with a **Texels/unit**
+density control (default 16). The original scope is deployed as plugin
+`0.3.0`; the density follow-up is unit/headless verified but not yet released.
+Only the archive remains.
 
 Post-M5 (`preview-ground-and-shadows`) adds a theme-aware ground plane and a
 shadow-casting directional key light with asset-scaled shadow bounds (D-28).

@@ -39,7 +39,8 @@ export class AoBakeError extends Error {
 
 export interface AoBakeSettings {
   quality: 'draft' | 'preview' | 'final'
-  atlasSize: number
+  /** Atlas density in texels per world unit (glTF meters). */
+  texelsPerUnit: number
   padding: number
 }
 
