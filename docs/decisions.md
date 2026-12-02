@@ -614,7 +614,8 @@ document model cannot decode fails closed with a named error.
 to change together. Mutating the live document risks a half-applied edit when
 the writer or a later step fails; the clone makes the operation atomic.
 
-**Status.** Agreed 2026-12-02 (owner request).
+**Status.** Agreed 2026-12-02 (owner request). Implemented in
+`m6-tenon-apply`.
 
 ### D-35 Generator apply — only a current, successful preview
 
@@ -630,7 +631,8 @@ identity and unknown payload fields.
 bytes stay tied to one auditable preview. Writing inferred values would leave
 the payload ambiguous about the mesh that was actually generated.
 
-**Status.** Agreed 2026-12-02 (owner request).
+**Status.** Agreed 2026-12-02 (owner request). Implemented in
+`m6-tenon-apply`.
 
 ### D-36 Generator apply — ordinary unsaved document edit
 
@@ -649,7 +651,8 @@ generator apply. Reparsing for a relink would discard the applied subtree, and
 a `.gltf` with new external sidecars cannot be written by the plugin.
 
 **Status.** Agreed 2026-12-02 (owner request). Implemented in
-`m6-tenon-apply`.
+`m6-tenon-apply`; released as plugin `0.8.0` and deployed in workflow
+46881350860.
 
 ## Open items
 
@@ -670,7 +673,8 @@ a `.gltf` with new external sidecars cannot be written by the plugin.
   the mesh available to AO, Save and Save As. The bake revision became the
   generic document revision; relink/revert are refused while an applied
   generator or bake is unsaved. D-34 to D-36 record the decisions;
-  `m6-tenon-apply` carries the spec deltas. Released as plugin `0.8.0`.
+  `m6-tenon-apply` carries the spec deltas. Released as plugin `0.8.0` and
+  deployed in workflow 46881350860.
 
 - 2026-12-02 (3) Tight AO padding: added 0 and 1 texel options to the chart
   padding select. `lightmap-studio`/xatlas use whole-texel padding, so

@@ -56,8 +56,14 @@ and preview refresh did not regress the bake flow.
 - The applied document reloads into the viewport and the explorer shows the
   new mesh/material structure.
 
+## Deployment
+
+Published as plugin `0.8.0` in workflow
+[46881350860](https://github.com/mode777/exo-gltf/actions/runs/46881350860):
+build, local e2e, Pages deploy and deployed-shell e2e all passed. The deployed
+manifest reports `0.8.0`; permissions and consent are unchanged.
+
 ## Not run
 
 - Real Polyfork TENON assets (requires `EXO_TENON_REAL_FIXTURE` /
   `EXO_TENON_STACKER_FIXTURE`).
-- Deployment verification; no deployment was requested for this change.

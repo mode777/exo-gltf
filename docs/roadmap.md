@@ -200,7 +200,8 @@ section and saves the result.
 
 ## M6 — TENON apply
 
-**Status.** Implemented 2026-12-02; active change `m6-tenon-apply`.
+**Status.** Implemented and verified 2026-12-02; released as plugin `0.8.0`
+(workflow 46881350860). Active change `m6-tenon-apply`.
 
 **Goal.** Move a validated generator preview into the open document without
 saving, so the generated mesh can be baked, saved or saved as through the
