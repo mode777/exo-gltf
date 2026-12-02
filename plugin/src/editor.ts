@@ -750,6 +750,15 @@ async function main(): Promise<void> {
       pushNotice(noticeForGeneratorApplied(instance.nodeName))
 
       if (nextInstance) {
+        const previousApproval = generatorApprovalKey(instance)
+        const nextApproval = generatorApprovalKey(nextInstance)
+        if (
+          previousApproval &&
+          nextApproval &&
+          generatorApproved.delete(previousApproval)
+        ) {
+          generatorApproved.add(nextApproval)
+        }
         setGeneratorState({
           ...state,
           instance: nextInstance,

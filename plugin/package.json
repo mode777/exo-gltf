@@ -1,6 +1,6 @@
 {
   "name": "exo-gltf-plugin",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "private": true,
   "type": "module",
   "description": "glTF/GLB viewer and inspector plugin for the Exo editor",

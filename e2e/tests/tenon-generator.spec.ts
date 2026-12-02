@@ -236,6 +236,18 @@ test('TENON generator apply marks the document dirty and saves the generated mes
   const after = await page.evaluate((path) => window.__EXO_E2E__.hash(path), `/${fixture}`)
   expect(after).not.toBe(before)
   await expect(panel.locator('.generator-status')).toHaveText('Applied')
+
+  // The source approval survives the node-index shift: a later live rebuild
+  // does not ask for consent again.
+  await panel.locator('[data-param-key="size"] input[type="range"]').evaluate((element) => {
+    const input = element as HTMLInputElement
+    input.value = '1.5'
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })
+  await expect(panel.locator('.generator-status')).toHaveText('Preview updated', {
+    timeout: 60_000,
+  })
+  await expect(panel.locator('[role="dialog"]')).toHaveCount(0)
 })
 
 test('TENON hash mismatch keeps the baked preview and reports the problem', async ({ page }) => {
