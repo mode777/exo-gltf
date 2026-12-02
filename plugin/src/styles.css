@@ -121,6 +121,148 @@ body {
   background: var(--bg);
 }
 
+.view-toggle {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  z-index: 3;
+  display: flex;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 20%);
+}
+
+.view-toggle button {
+  padding: 3px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.view-toggle button[aria-pressed='true'] {
+  background: var(--accent);
+  color: #fff;
+}
+
+.uv-view {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: var(--bg);
+}
+
+.uv-view[hidden] {
+  display: none;
+}
+
+.uv-view-panel {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+}
+
+.uv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 8px;
+  padding: 8px 10px 8px 100px;
+  border-bottom: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.uv-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.uv-field select {
+  max-width: 220px;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+}
+
+.uv-check {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding-bottom: 4px;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.uv-fit {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-size: 11px;
+  cursor: pointer;
+}
+
+.uv-fit:hover {
+  border-color: var(--accent);
+}
+
+.uv-status {
+  padding: 4px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+
+.uv-canvas-wrap {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.uv-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+  touch-action: none;
+}
+
+.uv-canvas:active {
+  cursor: grabbing;
+}
+
+.uv-empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+.uv-empty[hidden] {
+  display: none;
+}
+
 .sidebar {
   display: flex;
   flex-direction: column;
@@ -278,15 +420,16 @@ body {
 }
 
 .ao-controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 82px 72px;
   align-items: end;
   gap: 6px;
 }
 
 .ao-quality,
-.ao-density {
+.ao-density,
+.ao-padding {
   display: flex;
-  flex: 1 1 auto;
   flex-direction: column;
   gap: 2px;
   min-width: 0;
@@ -294,12 +437,9 @@ body {
   font-size: 11px;
 }
 
-.ao-density {
-  flex: 0 1 78px;
-}
-
 .ao-quality select,
-.ao-density input {
+.ao-density input,
+.ao-padding select {
   min-width: 0;
   padding: 3px 6px;
   border: 1px solid var(--border);
@@ -314,7 +454,59 @@ body {
   box-sizing: border-box;
 }
 
-.ao-controls button,
+.ao-actions {
+  display: flex;
+  margin-top: 6px;
+}
+
+.ao-actions button,
+.ao-result-block button {
+  padding: 3px 8px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+}
+
+.ao-actions button {
+  flex: 1 1 auto;
+}
+
+.ao-actions button:hover:not(:disabled),
+.ao-result-block button:hover {
+  border-color: var(--accent);
+}
+
+.ao-actions button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ao-hint {
+  margin: 6px 0 0;
+  color: var(--muted);
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.ao-result-block {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-top: 6px;
+}
+
+.ao-result-block .ao-result {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.ao-result-block button {
+  flex: 0 0 auto;
+}
+
 .ao-progress button {
   padding: 3px 8px;
   border: 1px solid var(--border);
@@ -325,14 +517,8 @@ body {
   cursor: pointer;
 }
 
-.ao-controls button:hover:not(:disabled),
 .ao-progress button:hover:not(:disabled) {
   border-color: var(--accent);
-}
-
-.ao-controls button:disabled {
-  opacity: 0.55;
-  cursor: default;
 }
 
 .ao-progress {
@@ -565,7 +751,7 @@ body {
 
 .generator-pill {
   position: absolute;
-  top: 10px;
+  top: 48px;
   left: 10px;
   z-index: 2;
   display: inline-flex;

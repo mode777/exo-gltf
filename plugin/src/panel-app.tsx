@@ -3,6 +3,7 @@
 import { render } from 'preact'
 import { useEffect, useState } from 'preact/hooks'
 import {
+  AO_PADDING_OPTIONS,
   AO_TEXELS_PER_UNIT_MAX,
   AO_TEXELS_PER_UNIT_MIN,
   ao,
@@ -241,6 +242,26 @@ function AoBake() {
           </select>
         </label>
         <AoTexelsPerUnitField value={state.texelsPerUnit} disabled={busy} />
+        <label class="ao-padding">
+          <span>Padding</span>
+          <select
+            data-ao-padding
+            value={state.padding}
+            disabled={busy}
+            title="Chart padding in atlas texels; it sets a size floor at low density"
+            onChange={(event) =>
+              panelActions.current?.setAoPadding(Number(event.currentTarget.value))
+            }
+          >
+            {AO_PADDING_OPTIONS.map((padding) => (
+              <option key={padding} value={padding}>
+                {padding}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div class="ao-actions">
         <button
           type="button"
           data-action="bake-ao"
@@ -250,6 +271,10 @@ function AoBake() {
           {busy ? 'Baking…' : 'Bake AO'}
         </button>
       </div>
+      <p class="ao-hint">
+        Padding is reserved around every chart, so it limits how small a
+        low-density atlas can get.
+      </p>
       {busy ? (
         <div class="ao-progress">
           <progress data-ao-progress max={1} value={state.progress}>
@@ -267,16 +292,32 @@ function AoBake() {
         </p>
       ) : null}
       {state.result ? (
-        <p class="ao-result" data-ao-result>
-          {formatAoTexelsPerUnit(state.result.texelsPerUnit)} texels/unit · {state.result.width}×
-          {state.result.height} atlas · {state.result.triangles} triangles · {state.result.charts}{' '}
-          charts · TEXCOORD_{state.result.uvSet}
-          {state.result.droppedTriangles > 0
-            ? ` · ${state.result.droppedTriangles} dropped triangles`
-            : ''}
-          {state.result.skippedPrimitives > 0
-            ? ` · ${state.result.skippedPrimitives} skipped primitives`
-            : ''}
+        <div class="ao-result-block">
+          <p class="ao-result" data-ao-result>
+            {formatAoTexelsPerUnit(state.result.texelsPerUnit)} texels/unit ·{' '}
+            {state.result.width}×{state.result.height} atlas · padding {state.result.padding} ·{' '}
+            {Math.round(state.result.utilization * 100)}% used · {state.result.triangles}{' '}
+            triangles · {state.result.charts} charts · TEXCOORD_{state.result.uvSet}
+            {state.result.droppedTriangles > 0
+              ? ` · ${state.result.droppedTriangles} dropped triangles`
+              : ''}
+            {state.result.skippedPrimitives > 0
+              ? ` · ${state.result.skippedPrimitives} skipped primitives`
+              : ''}
+          </p>
+          <button
+            type="button"
+            data-action="show-atlas"
+            onClick={() => panelActions.current?.showAtlas()}
+          >
+            View atlas
+          </button>
+        </div>
+      ) : null}
+      {state.result && state.result.charts > 100 && state.result.padding > 4 ? (
+        <p class="ao-hint" data-ao-padding-hint>
+          {state.result.charts} charts with padding {state.result.padding} dominate this
+          atlas; lowering padding may shrink it.
         </p>
       ) : null}
       {state.error ? (

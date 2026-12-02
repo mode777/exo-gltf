@@ -10,6 +10,10 @@ export const AO_TEXELS_PER_UNIT_DEFAULT = 16
 export const AO_TEXELS_PER_UNIT_MIN = 0.1
 export const AO_TEXELS_PER_UNIT_MAX = 512
 
+/** Per-chart padding in atlas texels. It sets a floor on atlas size at low density. */
+export const AO_PADDING_DEFAULT = 8
+export const AO_PADDING_OPTIONS = [2, 4, 8, 12, 16, 24, 32] as const
+
 /** Rounds and bounds a user-supplied density; null means the value is invalid. */
 export function normalizeAoTexelsPerUnit(value: number): number | null {
   if (!Number.isFinite(value)) return null
@@ -22,6 +26,12 @@ export function formatAoTexelsPerUnit(value: number): string {
   return String(Number(value.toFixed(2)))
 }
 
+/** Validates chart padding; the studio accepts integers in [0, 64]. */
+export function normalizeAoPadding(value: number): number | null {
+  if (!Number.isInteger(value) || value < 0 || value > 64) return null
+  return value
+}
+
 export interface AoResultSummary {
   width: number
   height: number
@@ -30,6 +40,10 @@ export interface AoResultSummary {
   uvSet: number
   /** Effective density after the studio's max-size cap, in texels per unit. */
   texelsPerUnit: number
+  /** Chart padding used for the bake, in atlas texels. */
+  padding: number
+  /** Normalized atlas utilization in [0, 1]. */
+  utilization: number
   droppedTriangles: number
   skippedPrimitives: number
   mean: number
@@ -42,6 +56,8 @@ export interface AoUiState {
   quality: AoQuality
   /** Requested atlas density in texels per world unit. */
   texelsPerUnit: number
+  /** Per-chart padding in atlas texels. */
+  padding: number
   progress: number
   result: AoResultSummary | null
   error: string | null
@@ -56,6 +72,7 @@ export const ao = signal<AoUiState>({
   phase: 'idle',
   quality: 'preview',
   texelsPerUnit: AO_TEXELS_PER_UNIT_DEFAULT,
+  padding: AO_PADDING_DEFAULT,
   progress: 0,
   result: null,
   error: null,
@@ -79,6 +96,7 @@ export function resetAo(): void {
     phase: 'idle',
     quality: ao.value.quality,
     texelsPerUnit: ao.value.texelsPerUnit,
+    padding: ao.value.padding,
     progress: 0,
     result: null,
     error: null,

@@ -148,6 +148,12 @@ scenes too few texels. Density tracks scene scale, which is the behaviour the
 upstream showcase already uses. The numeric field keeps arbitrary densities
 available while the studio's cap protects the bake from oversized targets.
 
+Chart padding is a separate control (D-31): xatlas reserves it around every
+chart, so on a mesh with hundreds of charts it sets a floor on the atlas size.
+Measured on `DamagedHelmet.glb` (843 charts), padding 8 packs 644×644 at
+1 texel/unit and 692×696 at 16; padding 2 packs 248×248 and 300×304. The panel
+therefore exposes padding (2–32, default 8) and reports it with utilization.
+
 ## Risks / Trade-offs
 
 - **Large atlases and PNG size** → the default is 16 texels per unit and the

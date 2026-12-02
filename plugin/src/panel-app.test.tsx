@@ -37,6 +37,7 @@ function baseSnapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
         phase: 'idle',
         quality: 'preview',
         texelsPerUnit: 16,
+        padding: 8,
         progress: 0,
         result: null,
         error: null,
@@ -95,6 +96,8 @@ function actions(overrides: Partial<PanelActions> = {}): PanelActions {
     applyManual: vi.fn(),
     setAoQuality: vi.fn(),
     setAoTexelsPerUnit: vi.fn(),
+    setAoPadding: vi.fn(),
+    showAtlas: vi.fn(),
     bakeAo: vi.fn(),
     cancelAo: vi.fn(),
     requestGroup: vi.fn(),
@@ -229,6 +232,12 @@ describe('ambient occlusion UI', () => {
     density.dispatchEvent(new Event('blur', { bubbles: true }))
     expect(api.setAoTexelsPerUnit).toHaveBeenCalledTimes(1)
     expect(density.value).toBe('16')
+
+    const padding = root!.querySelector('[data-ao-padding]') as HTMLSelectElement
+    expect(padding.value).toBe('8')
+    padding.value = '4'
+    padding.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(api.setAoPadding).toHaveBeenCalledWith(4)
   })
 
   it('hides the section for a read-only document', () => {
@@ -273,6 +282,8 @@ describe('ambient occlusion UI', () => {
   })
 
   it('reports the atlas, triangles and TEXCOORD_1 after a bake', () => {
+    const api = actions()
+    setPanelActions(api)
     setAoAvailability({ enabled: true, reason: null })
     updateAo({
       phase: 'ready',
@@ -284,6 +295,8 @@ describe('ambient occlusion UI', () => {
         charts: 9,
         uvSet: 1,
         texelsPerUnit: 16,
+        padding: 8,
+        utilization: 0.81,
         droppedTriangles: 2,
         skippedPrimitives: 1,
         mean: 0.5,
@@ -296,8 +309,12 @@ describe('ambient occlusion UI', () => {
     const text = root!.querySelector('[data-ao-result]')?.textContent ?? ''
     expect(text).toContain('16 texels/unit')
     expect(text).toContain('1024×1024')
+    expect(text).toContain('padding 8')
+    expect(text).toContain('81% used')
     expect(text).toContain('120 triangles')
     expect(text).toContain('TEXCOORD_1')
     expect(text).toContain('2 dropped triangles')
+    ;(root!.querySelector('[data-action="show-atlas"]') as HTMLButtonElement).click()
+    expect(api.showAtlas).toHaveBeenCalledTimes(1)
   })
 })

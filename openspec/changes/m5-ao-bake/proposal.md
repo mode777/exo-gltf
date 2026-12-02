@@ -26,8 +26,9 @@ into the editor.
 - Mark the document dirty after baking, refresh the explorer/preview, and use
   the existing save contract. The AO remains an ordinary document edit.
 - Bake settings default to the `preview` preset, a 16-texels-per-unit atlas
-  density, 8-texel chart padding and one bounce; the preset and density are
-  selectable (`draft`, `preview`, `final`, and 0.1–512 texels/unit).
+  density, 8-texel chart padding and one bounce; the preset, density and chart
+  padding are selectable (`draft`, `preview`, `final`; 0.1–512 texels/unit;
+  2–32 texels of padding).
 - Refuse to bake while external references are unresolved or the document is
   read-only, refuse when another texture already occupies `TEXCOORD_1`, and
   refuse to relink (which reparses the source) while an unsaved bake would be

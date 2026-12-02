@@ -236,6 +236,13 @@ async function createBridge(view: ViewClient): Promise<PanelBridge> {
       updateAo({ texelsPerUnit })
       void sendCommand({ kind: 'set-ao-texels-per-unit', texelsPerUnit })
     },
+    setAoPadding(padding) {
+      updateAo({ padding })
+      void sendCommand({ kind: 'set-ao-padding', padding })
+    },
+    showAtlas() {
+      void sendCommand({ kind: 'show-atlas' })
+    },
     bakeAo() {
       void sendCommand({ kind: 'bake-ao' })
     },

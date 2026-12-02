@@ -242,6 +242,29 @@ Exit criteria: the shell reveals the panel with the active glTF tab; the
 explorer/inspector/repairs/AO/generator flows pass in the panel iframe; two
 glTF tabs switch correctly; the full unit/build/e2e gates pass.
 
+## Post-M5 — UV/atlas view and AO padding
+
+**Status.** Implemented and verified; release pending.
+
+**Goal.** Make atlas packing and UV layouts inspectable, and make the
+density/padding trade-off controllable.
+
+Scope:
+
+- Editor `3D | UV` switch backed by a canvas 2D view over the parsed document
+  (D-32).
+- UV-set and texture selectors, chart/island coloring, zoom/pan/fit, and
+  status for triangles, islands, outside-UV counts and texture dimensions.
+- AO **View atlas** opens `TEXCOORD_1` over the baked occlusion texture with
+  atlas dimensions, effective density, padding, charts and utilization (D-33).
+- AO chart padding select (2–32 texels, default 8) with padding/utilization in
+  the result (D-31).
+- Preview-only: no document, save, permission or manifest change.
+
+Exit criteria: the UV view renders a real GLB over its texture, switches back
+to 3D, the AO atlas action selects the baked texture and UV set, the unit/build
+gates pass, and the deployed shell passes the UV-view e2e check.
+
 ## Verification strategy (all milestones)
 
 - Vitest unit tests for parsing/decision logic; curated CC0 Khronos

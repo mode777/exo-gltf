@@ -1,0 +1,85 @@
+# Verification
+
+Date: 2026-12-02
+Change: `uv-atlas-view`
+
+## Padding investigation
+
+Measured with `lightmap-studio@0.3.0` and `xatlas-wasm@0.2.0` on
+`DamagedHelmet.glb` (15,452 triangles, 843 charts):
+
+| padding | 1 texel/unit | 16 texels/unit |
+|---|---|---|
+| 2 | 248×248 | 300×304 |
+| 4 | 376×376 | 432×436 |
+| 8 | 644×644 | 692×696 |
+
+The fixed 8-texel padding, not the density, dominated the atlas size. The
+control now exposes padding and the UV view shows the chart gaps directly. A
+synthetic 8-quad regression test asserts that lowering padding or density
+shrinks the atlas.
+
+## Automated
+
+- `npm run typecheck --workspace plugin` — pass.
+- `npm test --workspace plugin` — 35 files, 248 tests passed.
+- `npm run build --workspace plugin` — pass. The production editor bundle is
+  956.54 kB minified / 264.40 kB gzip; the CSS grows to 19.11 kB / 3.89 kB
+  gzip, the panel bundle is 28.42 kB / 8.47 kB gzip, and both wasm assets are
+  still emitted.
+- New coverage:
+  - `uv-model.test.ts`: multiple UV sets, island/edge counts, bounds/area,
+    texture slots and AO UV-set discovery, documents without UVs.
+  - `uv-view.test.ts`: UV-set/texture controls, AO selection, atlas status,
+    empty state and disposal.
+  - `stage.test.tsx`: 3D/UV switch and hidden/visible surfaces.
+  - `panel-app.test.tsx`: padding control, result padding/utilization and the
+    View atlas intent.
+  - `atlas-density.test.ts`: density and padding both shrink a many-chart
+    atlas.
+
+## Browser verification
+
+The UV-view e2e test runs against the deployed Exo shell with the local
+production build (`e2e/tests/preview.spec.ts`, `UV view shows the texture
+layout and switches back to 3D`). It opens `DamagedHelmet.glb`, switches to UV,
+asserts the UV-set selector, UV statistics and canvas, then switches back to 3D.
+
+First run on the verification server (chrome-headless-shell 131 + SwiftShader):
+
+```text
+Running 1 test using 1 worker
+[1/1] tests/preview.spec.ts:390:1 › UV view shows the texture layout and switches back to 3D
+  1 passed (14.0s)
+```
+
+A second run with a captured screenshot confirmed the repeated 2048² texture
+tiles (the asset uses V 1–2 with REPEAT wrapping), the colored chart overlay,
+the updated status line and the corrected empty-state/toolbar placement.
+
+The AO flow test (`AO bake opens the atlas in the UV view`) opens
+`BoxTextured.gltf`, sets 4 texels/unit and padding 2, bakes, activates **View
+atlas** and asserts UV1 plus the atlas status:
+
+```text
+Running 1 test using 1 worker
+[1/1] tests/preview.spec.ts:680:1 › AO bake opens the atlas in the UV view
+  1 passed (20.7s)
+```
+
+The captured atlas view showed six colored chart islands in a 32×20 atlas,
+`padding 2`, `100% used`, and the panel showing `4 texels/unit · 32×20 atlas ·
+padding 2 · 100% used · 12 triangles · 6 charts · TEXCOORD_1`.
+
+Final combined run with the committed test file:
+
+```text
+Running 2 tests using 1 worker
+[1/2] tests/preview.spec.ts:390:1 › UV view shows the texture layout and switches back to 3D
+[2/2] tests/preview.spec.ts:408:1 › AO bake opens the atlas in the UV view
+  2 passed (31.5s)
+```
+
+## Not yet verified
+
+- The deployed build after release.

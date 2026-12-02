@@ -58,6 +58,12 @@ density control (default 16). The original scope was deployed as plugin
 `0.3.0`; the density follow-up is deployed as plugin `0.6.0` in workflow
 46854350058. Only the archive remains.
 
+Post-M5 (`uv-atlas-view`) adds an editor `3D | UV` switch backed by a canvas
+2D UV/texture view, colored chart boundaries, zoom/pan and atlas statistics,
+plus an AO **View atlas** action and a user-controlled chart-padding setting
+(D-31 to D-33). It is preview-only: no manifest, permission, document or save
+change.
+
 Post-M5 (`preview-ground-and-shadows`) adds a theme-aware ground plane and a
 shadow-casting directional key light with asset-scaled shadow bounds (D-28).
 It is preview-only, implemented, visually verified and deployed as plugin

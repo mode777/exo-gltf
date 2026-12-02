@@ -79,6 +79,19 @@ the payload, source, sandbox protocol and output validation; the e2e suite
 covers the deployed-shell panel flow and a real Polyfork source when
 `EXO_TENON_REAL_FIXTURE` is set.
 
+## UV/atlas view
+
+The editor stage has a `3D | UV` switch. The UV surface is a canvas 2D view
+built from the parsed document: it lists every `TEXCOORD_n` set and texture,
+draws the selected layout over the texture with per-island colors and chart
+boundaries, and supports wheel zoom, drag pan and Fit/double-click. The status
+line reports triangles, islands, UVs outside 0–1 and texture dimensions.
+Browser-decodable images are shown; KTX2 and other formats the 2D view cannot
+decode keep the wireframe with a clear notice. After an AO bake, **View atlas**
+opens the occlusion texture on `TEXCOORD_1` and shows the atlas dimensions,
+effective density, padding, chart count and utilization. The view is
+presentation-only and never changes the document or dirty state (D-32, D-33).
+
 ## Ambient-occlusion bake
 
 The side panel's **Ambient occlusion** section bakes AO with
@@ -87,8 +100,10 @@ The side panel's **Ambient occlusion** section bakes AO with
 shared atlas by **Texels/unit** (default 16, 0.1–512), so small props and
 large scenes get proportional density instead of a fixed pixel budget; the
 studio's 4096-pixel cap still applies and the result summary reports the
-effective density. Chart padding is 8 texels and the AO bake uses one bounce
-against a uniform white sky. Progress and Cancel are shown while it runs.
+effective density. **Padding** (2–32 texels, default 8) is reserved around
+every chart and sets a floor on the atlas size at low density, so it is
+exposed separately. The AO bake uses one bounce against a uniform white sky.
+Progress and Cancel are shown while it runs.
 
 A successful bake writes a standard glTF `occlusionTexture` sampled on
 `TEXCOORD_1` onto every baked material, rebuilds the affected primitives

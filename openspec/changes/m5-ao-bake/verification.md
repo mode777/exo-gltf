@@ -88,6 +88,10 @@ save.
   512/1024 square; the smoke reaches `scene.atlas.texelsPerUnit === 16`, and
   the `occlusionTexture`/`TEXCOORD_1`/embedded-resource assertions still pass.
 
+- `https://mode777.github.io/exo-gltf/exo-manifest.json` reports `0.6.0`;
+  `panel.html` is served with HTTP 200, its panel bundle contains the
+  **Texels/unit** control, and both wasm assets return HTTP 200.
+
 ### Release
 
 - Plugin version bumped to `0.6.0` in `plugin/package.json`, the public
@@ -102,6 +106,15 @@ save.
 - `https://mode777.github.io/exo-gltf/exo-manifest.json` reports `0.6.0`;
   `panel.html` is served with HTTP 200, its panel bundle contains the
   **Texels/unit** control, and both wasm assets return HTTP 200.
+
+### Padding follow-up (released with `uv-atlas-view`)
+
+The fixed 8-texel chart padding dominated low-density bakes. Measured on
+`DamagedHelmet.glb` (843 charts): padding 8 packs 644×644 at 1 texel/unit and
+692×696 at 16; padding 2 packs 248×248 and 300×304. The AO section now exposes
+**Padding** (2–32, default 8) and reports padding/utilization in the result.
+`atlas-density.test.ts` verifies that lower padding or density shrinks a
+many-chart atlas; the panel tests cover the control and summary.
 
 ## Not yet verified
 

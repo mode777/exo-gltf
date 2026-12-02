@@ -168,10 +168,11 @@ the existing save contract and conflict handling.
 
 The plugin SHALL size the shared atlas by the selected texel density, SHALL
 offer a numeric density control defaulting to 16 texels per world unit, SHALL
-use 8-texel chart padding and one bounce by default, SHALL apply the same
-settings to repeated bakes, and SHALL produce identical AO bytes for the same
-document and settings. The result SHALL report the effective density after the
-studio's maximum-atlas-size cap.
+offer a chart-padding control defaulting to 8 texels, SHALL use one bounce by
+default, SHALL apply the same settings to repeated bakes, and SHALL produce
+identical AO bytes for the same document and settings. The result SHALL report
+the effective density, padding and utilization after the studio's
+maximum-atlas-size cap.
 
 #### Scenario: Default settings
 
@@ -182,6 +183,11 @@ studio's maximum-atlas-size cap.
 
 - **WHEN** the user sets the density to 32 texels per unit and bakes
 - **THEN** the atlas is packed at that density and the result reports the effective density
+
+#### Scenario: Padding control
+
+- **WHEN** the user reduces chart padding and bakes with the same density
+- **THEN** the packed atlas can shrink because each chart reserves less margin
 
 #### Scenario: Maximum atlas size
 

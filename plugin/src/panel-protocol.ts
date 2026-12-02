@@ -95,6 +95,8 @@ export type PanelCommand =
   | { kind: 'cancel-ao' }
   | { kind: 'set-ao-quality'; quality: AoQuality }
   | { kind: 'set-ao-texels-per-unit'; texelsPerUnit: number }
+  | { kind: 'set-ao-padding'; padding: number }
+  | { kind: 'show-atlas' }
   | { kind: 'open-generator'; nodeIndex: number }
   | { kind: 'close-generator' }
   | { kind: 'generator-value'; key: string; value: TenonScalar }

@@ -51,6 +51,8 @@ export interface PanelActions {
   applyManual(item: PanelRepairItem, path: string): void
   setAoQuality(quality: 'draft' | 'preview' | 'final'): void
   setAoTexelsPerUnit(texelsPerUnit: number): void
+  setAoPadding(padding: number): void
+  showAtlas(): void
   bakeAo(): void
   cancelAo(): void
   requestGroup(groupId: ExplorerCollectionId): void

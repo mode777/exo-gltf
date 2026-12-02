@@ -387,6 +387,49 @@ test('self-contained GLB renders', async ({ page }) => {
   await expect(frame.locator('.notice-error')).toHaveCount(0)
 })
 
+test('UV view shows the texture layout and switches back to 3D', async ({ page }) => {
+  await bootstrap(page, ['damaged-helmet/DamagedHelmet.glb'])
+  const frame = await openFixture(page, 'damaged-helmet/DamagedHelmet.glb')
+
+  await frame.locator('[data-view="uv"]').click()
+  const uv = frame.locator('.uv-view-panel')
+  await expect(uv).toBeVisible()
+  await expect(frame.locator('.hint')).toContainText('Wheel to zoom')
+  await expect(uv.locator('[data-uv-set] option').first()).toHaveText('UV0')
+  await expect(uv.locator('[data-uv-status]')).toContainText('triangles')
+  await expect(uv.locator('[data-uv-status]')).toContainText('islands')
+  await expect(uv.locator('canvas')).toBeVisible()
+
+  await frame.locator('[data-view="3d"]').click()
+  await expect(uv).toBeHidden()
+  await expect(frame.locator('.stage canvas')).toBeVisible()
+})
+
+test('AO bake opens the atlas in the UV view', async ({ page }) => {
+  await bootstrap(page, [
+    'box-textured/BoxTextured.gltf',
+    'box-textured/BoxTextured0.bin',
+    'box-textured/CesiumLogoFlat.png',
+  ])
+  const frame = await openFixture(page, 'box-textured/BoxTextured.gltf')
+  const panel = await openPanel(page)
+
+  const density = panel.locator('[data-ao-texels-per-unit]')
+  await density.fill('4')
+  await density.blur()
+  await panel.locator('[data-ao-padding]').selectOption('2')
+  await panel.locator('[data-action="bake-ao"]').click()
+  await expect(panel.locator('[data-ao-result]')).toBeVisible({ timeout: 60_000 })
+  await expect(panel.locator('[data-ao-result]')).toContainText('padding 2')
+
+  await panel.locator('[data-action="show-atlas"]').click()
+  const uv = frame.locator('.uv-view-panel')
+  await expect(uv).toBeVisible()
+  await expect(uv.locator('[data-uv-set]')).toHaveValue('1')
+  await expect(uv.locator('[data-uv-status]')).toContainText('Atlas')
+  await expect(uv.locator('[data-uv-status]')).toContainText('padding 2')
+})
+
 test('Draco-compressed mesh renders with vendored decoders', async ({ page }) => {
   await bootstrap(page, ['box-draco/Box.gltf', 'box-draco/Box.bin'])
   const frame = await openFixture(page, 'box-draco/Box.gltf')

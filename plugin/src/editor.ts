@@ -15,6 +15,7 @@ import { bakeAo, disposeAoStudio, isAbortError } from './ao-studio'
 import {
   ao,
   aoAvailability,
+  normalizeAoPadding,
   normalizeAoTexelsPerUnit,
   resetAo,
   setAoAvailability,
@@ -30,9 +31,13 @@ import {
   setDocumentCapabilities,
   setPhase,
   setStageActions,
+  setStageView,
+  stageView,
   ui,
   unsupportedExtensions,
+  uvHost,
   viewportHost,
+  type StageView,
 } from './stage'
 import {
   bumpDocumentRevision,
@@ -123,6 +128,7 @@ import {
   type PanelSnapshot,
 } from './panel-protocol'
 import { createViewport, type ThemeName, type Viewport } from './viewport'
+import { UvView, type UvAtlasSummary } from './uv-view'
 import './styles.css'
 
 function applyTheme(theme: ThemeName): void {
@@ -165,6 +171,9 @@ async function main(): Promise<void> {
   let savedRelinks = new Map<string, string>()
   let unsupported: string[] = []
   let viewport: Viewport | null = null
+  let uvView: UvView | null = null
+  let uvRevision = -1
+  let uvDocument: Document | null = null
   let relinkUrls: string[] = []
   let dirty = false
   let disposed = false
@@ -349,6 +358,58 @@ async function main(): Promise<void> {
     })
     viewport.setTheme(initialTheme)
     return viewport
+  }
+
+  function currentAtlasSummary(): UvAtlasSummary | null {
+    const result = ao.value.result
+    if (!result) return null
+    return {
+      width: result.width,
+      height: result.height,
+      texelsPerUnit: result.texelsPerUnit,
+      padding: result.padding,
+      charts: result.charts,
+      utilization: result.utilization,
+      uvSet: result.uvSet,
+    }
+  }
+
+  function ensureUvView(): UvView | null {
+    if (uvView) return uvView
+    const host = uvHost.value
+    if (!host) return null
+    uvView = new UvView(host)
+    const theme = (document.documentElement.dataset.theme as ThemeName | undefined) ?? initialTheme
+    uvView.setTheme(theme)
+    return uvView
+  }
+
+  function syncUvView(force = false): void {
+    const view = ensureUvView()
+    if (!view) return
+    if (!documentModel) {
+      view.clear()
+      uvDocument = null
+      uvRevision = -1
+      return
+    }
+    if (force || uvDocument !== documentModel || uvRevision !== documentRevision.value) {
+      view.setDocument(documentModel)
+      uvDocument = documentModel
+      uvRevision = documentRevision.value
+    }
+    view.setAtlasSummary(currentAtlasSummary())
+  }
+
+  function setView(view: StageView): void {
+    setStageView(view)
+    if (view === 'uv') syncUvView()
+  }
+
+  function showAtlasView(): void {
+    setStageView('uv')
+    syncUvView(true)
+    uvView?.selectAtlas()
   }
 
   function generatorApprovalKey(instance: GeneratorInstanceView): string | null {
@@ -694,6 +755,14 @@ async function main(): Promise<void> {
         if (texelsPerUnit !== null) updateAo({ texelsPerUnit })
         return
       }
+      case 'set-ao-padding': {
+        const padding = normalizeAoPadding(command.padding)
+        if (padding !== null) updateAo({ padding })
+        return
+      }
+      case 'show-atlas':
+        showAtlasView()
+        return
       case 'open-generator': {
         const instance = generatorCatalog.value.find(
           (entry) => entry.nodeIndex === command.nodeIndex,
@@ -977,7 +1046,7 @@ async function main(): Promise<void> {
     const settings: AoBakeSettings = {
       quality,
       texelsPerUnit: ao.value.texelsPerUnit,
-      padding: 8,
+      padding: ao.value.padding,
     }
     const model = documentModel
     const controller = new AbortController()
@@ -1019,6 +1088,8 @@ async function main(): Promise<void> {
           charts: outcome.atlas.chartCount,
           uvSet: outcome.uvSet,
           texelsPerUnit: outcome.atlas.texelsPerUnit,
+          padding: outcome.atlas.padding,
+          utilization: outcome.atlas.utilization,
           droppedTriangles: outcome.droppedTriangles,
           skippedPrimitives: plan.skipped.length,
           mean: result.stats.mean,
@@ -1027,6 +1098,7 @@ async function main(): Promise<void> {
         },
         error: null,
       })
+      if (stageView.value === 'uv') syncUvView(true)
       if (plan.skipped.length > 0) pushNotice(noticeForAoBakeSkipped(plan.skipped))
       updateAoAvailability()
       syncDirty()
@@ -1101,6 +1173,7 @@ async function main(): Promise<void> {
       pushNotice(noticeForStructureUnavailable(parsed.error))
     }
     bumpDocumentRevision()
+    if (stageView.value === 'uv') syncUvView(true)
 
     clearNotices(
       (notice) =>
@@ -1138,6 +1211,7 @@ async function main(): Promise<void> {
     setExplorer(buildExplorerModel(plan.document, currentProbes(), generators))
     bumpDocumentRevision()
     updateAoAvailability()
+    if (stageView.value === 'uv') syncUvView(true)
     updateNotices()
     syncDirty()
     void loadPreview()
@@ -1238,6 +1312,9 @@ async function main(): Promise<void> {
     runNoticeAction(id) {
       if (id !== 'reload') return
       void reloadFromDisk().catch(reportReadError)
+    },
+    setView(view) {
+      setView(view)
     },
   })
   generatorCommandActions = generatorActions()
@@ -1379,6 +1456,10 @@ async function main(): Promise<void> {
     saveQueue.dispose()
     viewport?.dispose()
     viewport = null
+    uvView?.dispose()
+    uvView = null
+    uvDocument = null
+    uvRevision = -1
     revokeRelinkUrls()
     if (resources) {
       revokeResourceUrls(resources.urls)
@@ -1398,6 +1479,7 @@ async function main(): Promise<void> {
   editor.onEvent('theme/changed', (event) => {
     applyTheme(event.payload.theme)
     viewport?.setTheme(event.payload.theme)
+    uvView?.setTheme(event.payload.theme)
   })
 
   try {

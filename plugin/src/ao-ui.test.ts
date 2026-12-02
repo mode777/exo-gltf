@@ -1,8 +1,10 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  AO_PADDING_DEFAULT,
   AO_TEXELS_PER_UNIT_DEFAULT,
   ao,
   formatAoTexelsPerUnit,
+  normalizeAoPadding,
   normalizeAoTexelsPerUnit,
   resetAo,
   updateAo,
@@ -25,6 +27,18 @@ describe('AO texel density', () => {
 
   it('defaults to 16 texels per unit', () => {
     expect(ao.value.texelsPerUnit).toBe(AO_TEXELS_PER_UNIT_DEFAULT)
+    expect(ao.value.padding).toBe(AO_PADDING_DEFAULT)
+  })
+
+  it('validates chart padding and keeps it across a reset', () => {
+    expect(normalizeAoPadding(8)).toBe(8)
+    expect(normalizeAoPadding(2.5)).toBeNull()
+    expect(normalizeAoPadding(-1)).toBeNull()
+    expect(normalizeAoPadding(65)).toBeNull()
+    updateAo({ padding: 4 })
+    resetAo()
+    expect(ao.value.padding).toBe(4)
+    expect(ao.value.phase).toBe('idle')
   })
 
   it('keeps the chosen density across a reset', () => {

@@ -531,6 +531,61 @@ and D-27's fixed-atlas default. Released as plugin `0.6.0` and deployed in
 workflow 46854350058; the deployed manifest reports `0.6.0` and the panel
 bundle exposes the **Texels/unit** control.
 
+### D-31 AO chart padding — user-controlled, default 8
+
+**Decision.** The AO section exposes chart padding as a select with 2, 4, 8,
+12, 16, 24 and 32 texels; the default stays 8 and the value is passed as
+`atlas.padding`. The result summary reports the padding used and the atlas
+utilization. The section explains that padding is reserved around every chart
+and limits the minimum atlas size at low density.
+
+**Rationale.** Density reduction appeared ineffective because per-chart padding
+dominated. On `DamagedHelmet.glb` (843 charts), padding 8 packs 644×644 at
+1 texel/unit and 692×696 at 16; padding 2 packs 248×248 and 300×304. Exposing
+padding makes the trade-off explicit while keeping the safer default for AO
+dilation.
+
+**Status.** Agreed 2026-12-02 (owner request), together with D-32/D-33.
+Implemented in `uv-atlas-view`; pending release.
+
+### D-32 UV view — canvas 2D over the document model
+
+**Decision.** The editor stage offers a `3D | UV` switch. The UV view is a
+canvas 2D surface built from the parsed `@gltf-transform` document, not a
+second three.js scene. It lists every `TEXCOORD_n` set and every texture,
+draws the selected set over the selected texture with per-island colors and
+stronger chart boundaries, supports wheel zoom, drag pan and Fit/double-click,
+and reports triangles, islands, bounds, outside-0–1 counts and texture
+dimensions. Browser-decodable images are decoded from the document bytes; KTX2
+and other undecodable formats still show the wireframe with an explicit status.
+The 3D viewport stays alive but is covered while the UV surface is active.
+
+**Rationale.** The document already contains everything the inspector needs,
+so the view works without WebGL, without re-parsing through the three.js
+loader, and without large snapshots crossing into the shell panel. Canvas 2D
+keeps the bundle and lifecycle small. Island connectivity matches xatlas's
+duplicated seam vertices for the baked `TEXCOORD_1` and approximates authored
+seams for other sets.
+
+**Status.** Agreed 2026-12-02 (owner request). Implemented in `uv-atlas-view`;
+preview-only, no manifest, permission, document or save change. Pending release.
+
+### D-33 AO atlas entry point — View atlas
+
+**Decision.** A successful AO bake records its atlas summary (dimensions,
+effective density, padding, chart count, utilization, UV set). The result adds
+**View atlas**, which switches the stage to UV, selects the occlusion texture
+and its UV set, enables chart colors and shows those atlas statistics. A
+document opened with an existing occlusion texture can still reach the same
+view through the general UV switch.
+
+**Rationale.** The atlas view is most useful immediately after a bake; a direct
+entry point avoids hunting for the texture and UV set by hand. Keeping it a
+view action preserves the preview-only boundary.
+
+**Status.** Agreed 2026-12-02 (owner request). Implemented in `uv-atlas-view`;
+pending release.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -547,6 +602,13 @@ bundle exposes the **Texels/unit** control.
   dependency.
 
 ## Change log
+
+- 2026-12-02 (2) UV/atlas view and AO padding: added a canvas 2D `3D | UV`
+  editor switch with UV-set/texture selection, colored chart boundaries,
+  zoom/pan and statistics; added AO **View atlas**; exposed AO chart padding
+  (2–32, default 8) and atlas utilization. D-31 to D-33 record the decisions;
+  `uv-atlas-view` carries the new capability and the M5 change carries the
+  padding requirement. Preview-only; no manifest or save change.
 
 - 2026-12-02 AO atlas density: upgraded `lightmap-studio` to `0.3.0` and
   replaced the fixed 512/1024 atlas with `atlas.texelsPerUnit`, exposed as a
