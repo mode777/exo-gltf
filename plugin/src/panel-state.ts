@@ -53,6 +53,7 @@ export interface PanelActions {
   setAoQuality(quality: 'draft' | 'preview' | 'final'): void
   setAoTexelsPerUnit(texelsPerUnit: number): void
   setAoPadding(padding: number): void
+  setAoGroundPlane(groundPlane: boolean): void
   showAtlas(): void
   bakeAo(): void
   cancelAo(): void

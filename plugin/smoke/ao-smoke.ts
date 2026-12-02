@@ -78,6 +78,31 @@ function buildDocument(): Document {
   return document
 }
 
+/** A vertical wall with no floor, so the bake-only ground plane is its only
+ * downward occluder. */
+function buildFloatingDocument(): Document {
+  const document = new Document()
+  const material = document.createMaterial('surface').setBaseColorFactor([0.8, 0.8, 0.8, 1])
+  const positions = new Float32Array([-1, 0, 0, 1, 0, 0, 1, 2, 0, -1, 2, 0])
+  const normals = new Float32Array([0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1])
+  const primitive = document
+    .createPrimitive()
+    .setAttribute('POSITION', accessor(document, 'probe-pos', positions, 'VEC3'))
+    .setAttribute('NORMAL', accessor(document, 'probe-nrm', normals, 'VEC3'))
+    .setAttribute(
+      'TEXCOORD_0',
+      accessor(document, 'probe-uv', new Float32Array([0, 0, 1, 0, 1, 1, 0, 1]), 'VEC2'),
+    )
+    .setIndices(accessor(document, 'probe-idx', new Uint32Array([0, 1, 2, 0, 2, 3]), 'SCALAR'))
+    .setMaterial(material)
+  const mesh = document.createMesh('floating-wall').addPrimitive(primitive)
+  const scene = document
+    .createScene('floating')
+    .addChild(document.createNode('floating-node').setMesh(mesh))
+  document.getRoot().setDefaultScene(scene)
+  return document
+}
+
 function emptyResources() {
   return { urls: new Map(), raw: new Map(), probes: [], missingBuffers: [] }
 }
@@ -177,6 +202,70 @@ async function run(): Promise<Record<string, unknown>> {
     '.gltf image was not embedded',
   )
 
+  const groundDocument = buildFloatingDocument()
+  const groundPlan = collectAoBakePlan(groundDocument)
+  assert(groundPlan.entries.length === 1, `expected 1 floating entry, got ${groundPlan.entries.length}`)
+  const plainBake = await bakeAo(groundPlan.inputs, {
+    settings: { quality: 'draft', texelsPerUnit: 16, padding: 8 },
+    signal: new AbortController().signal,
+    onProgress: () => undefined,
+  })
+  const groundedBake = await bakeAo(groundPlan.inputs, {
+    settings: { quality: 'draft', texelsPerUnit: 16, padding: 8 },
+    occluders: [groundPlan.groundOccluder],
+    signal: new AbortController().signal,
+    onProgress: () => undefined,
+  })
+  const meanDrop = plainBake.stats.mean - groundedBake.stats.mean
+  assert(meanDrop > 0.05, `ground plane did not darken enough: drop ${meanDrop}`)
+  for (const key of [
+    'width',
+    'height',
+    'chartCount',
+    'utilization',
+    'padding',
+    'texelsPerUnit',
+  ] as const) {
+    assert(
+      groundedBake.scene.atlas[key] === plainBake.scene.atlas[key],
+      `atlas ${key} changed with the ground plane`,
+    )
+  }
+  assert(
+    groundedBake.scene.litObjects.length === plainBake.scene.litObjects.length,
+    'lit-object count changed with the ground plane',
+  )
+  assert(
+    groundedBake.scene.litObjects[0]!.triangleCount ===
+      plainBake.scene.litObjects[0]!.triangleCount,
+    'lit triangle count changed with the ground plane',
+  )
+
+  const groundPixels = aoPixels(groundedBake.lightmap, groundedBake.width, groundedBake.height)
+  const groundOutcome = applyAoBakeResult(
+    groundDocument,
+    groundPlan,
+    groundedBake,
+    encodeGrayscalePng(groundPixels, groundedBake.width, groundedBake.height),
+  )
+  assert(groundOutcome.bakedPrimitives === 1, 'ground write-back touched extra primitives')
+  assert(groundOutcome.bakedTriangles === 2, 'ground write-back triangle count changed')
+  const groundSaved = await serializeDocument(groundDocument, { format: 'glb' })
+  assert('bytes' in groundSaved, 'grounded GLB missing')
+  const groundJson = glbJson(new Uint8Array(groundSaved.bytes))
+  assert(
+    ((groundJson.nodes ?? []) as unknown[]).length === 1,
+    'ground plane leaked a node into the save',
+  )
+  assert(
+    ((groundJson.meshes ?? []) as unknown[]).length === 1,
+    'ground plane leaked a mesh into the save',
+  )
+  assert(
+    !JSON.stringify(groundJson).includes('AO ground plane'),
+    'ground plane leaked its name into the save',
+  )
+
   return {
     ok: true,
     atlas: `${result.width}x${result.height}`,
@@ -188,6 +277,15 @@ async function run(): Promise<Record<string, unknown>> {
     glbBytes: saved.bytes.byteLength,
     gltfBytes: gltf.text.length,
     images: ((json.images ?? []) as unknown[]).length,
+    ground: {
+      meanWithout: plainBake.stats.mean,
+      meanWith: groundedBake.stats.mean,
+      meanDrop,
+      sameAtlas: true,
+      sameLitObjects: true,
+      savedNodes: ((groundJson.nodes ?? []) as unknown[]).length,
+      savedMeshes: ((groundJson.meshes ?? []) as unknown[]).length,
+    },
   }
 }
 

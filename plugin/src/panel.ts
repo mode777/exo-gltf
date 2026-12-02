@@ -243,6 +243,10 @@ async function createBridge(view: ViewClient): Promise<PanelBridge> {
       updateAo({ padding })
       void sendCommand({ kind: 'set-ao-padding', padding })
     },
+    setAoGroundPlane(groundPlane) {
+      updateAo({ groundPlane })
+      void sendCommand({ kind: 'set-ao-ground-plane', groundPlane })
+    },
     showAtlas() {
       void sendCommand({ kind: 'show-atlas' })
     },

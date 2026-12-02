@@ -7,6 +7,7 @@ import {
   createStudio,
   isAbortError,
   type MeshInput,
+  type OccluderMeshInput,
   type QualityPreset,
   type Studio,
   type StudioProgress,
@@ -51,6 +52,8 @@ function uniformSkyEnvironment(intensity = 1) {
 
 export interface BakeAoOptions {
   settings: AoBakeSettings
+  /** Bake-only geometry; the ground plane is the only caller today. */
+  occluders?: OccluderMeshInput[]
   signal: AbortSignal
   onProgress(progress: StudioProgress): void
 }
@@ -59,6 +62,9 @@ export async function bakeAo(meshes: MeshInput[], options: BakeAoOptions): Promi
   const instance = await getAoStudio()
   return instance.bake({
     meshes,
+    ...(options.occluders && options.occluders.length > 0
+      ? { occluders: options.occluders }
+      : {}),
     lighting: {
       environment: uniformSkyEnvironment(),
       ambient: [0, 0, 0],

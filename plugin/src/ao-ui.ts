@@ -14,6 +14,9 @@ export const AO_TEXELS_PER_UNIT_MAX = 512
 export const AO_PADDING_DEFAULT = 8
 export const AO_PADDING_OPTIONS = [0, 1, 2, 4, 8, 12, 16, 24, 32] as const
 
+/** The ground plane is a presentation choice, so it is off by default. */
+export const AO_GROUND_PLANE_DEFAULT = false
+
 /** Rounds and bounds a user-supplied density; null means the value is invalid. */
 export function normalizeAoTexelsPerUnit(value: number): number | null {
   if (!Number.isFinite(value)) return null
@@ -42,6 +45,8 @@ export interface AoResultSummary {
   texelsPerUnit: number
   /** Chart padding used for the bake, in atlas texels. */
   padding: number
+  /** Whether the completed bake included the bake-only ground plane. */
+  groundPlane: boolean
   /** Normalized atlas utilization in [0, 1]. */
   utilization: number
   droppedTriangles: number
@@ -58,6 +63,8 @@ export interface AoUiState {
   texelsPerUnit: number
   /** Per-chart padding in atlas texels. */
   padding: number
+  /** Include the bake-only preview ground plane as occlusion geometry. */
+  groundPlane: boolean
   progress: number
   result: AoResultSummary | null
   error: string | null
@@ -73,6 +80,7 @@ export const ao = signal<AoUiState>({
   quality: 'preview',
   texelsPerUnit: AO_TEXELS_PER_UNIT_DEFAULT,
   padding: AO_PADDING_DEFAULT,
+  groundPlane: AO_GROUND_PLANE_DEFAULT,
   progress: 0,
   result: null,
   error: null,
@@ -97,6 +105,7 @@ export function resetAo(): void {
     quality: ao.value.quality,
     texelsPerUnit: ao.value.texelsPerUnit,
     padding: ao.value.padding,
+    groundPlane: ao.value.groundPlane,
     progress: 0,
     result: null,
     error: null,

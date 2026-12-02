@@ -98,6 +98,7 @@ export type PanelCommand =
   | { kind: 'set-ao-quality'; quality: AoQuality }
   | { kind: 'set-ao-texels-per-unit'; texelsPerUnit: number }
   | { kind: 'set-ao-padding'; padding: number }
+  | { kind: 'set-ao-ground-plane'; groundPlane: boolean }
   | { kind: 'show-atlas' }
   | { kind: 'open-generator'; nodeIndex: number }
   | { kind: 'close-generator' }

@@ -91,6 +91,14 @@ document revision. The plugin version is `0.8.1`; deployed in workflow
 shipped the initial apply; 0.8.1 keeps source approval across the apply).
 Only the archive remains.
 
+Post-M6 (`ao-ground-plane`, active 2026-12-02) adds an off-by-default AO
+**Ground plane** option. The bake derives a world-space quad from the plan
+bounds and passes it as `lightmap-studio@0.4.0` `BakeInput.occluders`; the quad
+never enters the document, atlas, counts or save. D-37 records the decision,
+the result summary marks grounded bakes, and the headless smoke compares
+grounded and plain means. Status: implemented; verification and deployment
+pending.
+
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting
 choice as decided unless it has been agreed with the user and recorded in

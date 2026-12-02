@@ -73,8 +73,8 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed. The version is `0.8.1` from the generator-apply change
-(2026-12-02; 0.8.0 shipped apply and 0.8.1 keeps source approval across it;
+is MIT-licensed. The version is `0.9.0` from the AO ground-plane change
+(2026-12-02; 0.8.1 was the generator-apply patch, 0.8.0 shipped apply,
 the UV/atlas view shipped `0.7.1`, the shell side panel `0.5.0`, the preview
 stage `0.4.0`, M5 `0.3.0`, M4 `0.2.0` and its `0.2.1`/`0.2.2` patches); the
 id, name and publisher are unchanged, and the permission set is still
@@ -654,6 +654,31 @@ a `.gltf` with new external sidecars cannot be written by the plugin.
 `m6-tenon-apply`; released as plugin `0.8.1` (0.8.0 shipped the initial apply;
 0.8.1 keeps source approval across it) and deployed in workflow 46883670044.
 
+### D-37 AO ground plane — bake-only occluder, off by default
+
+**Decision.** The Ambient occlusion section gets a **Ground plane** checkbox,
+off by default. When enabled, the bake passes one synthetic world-space quad to
+`lightmap-studio@0.4.0` as `BakeInput.occluders`. The quad follows the preview
+ground plane's placement (D-28): its Y is the asset's lowest world-space point
+minus `radius * 0.002`, it is centred on the asset bounds, and its 50x diameter
+is derived from `max(size.x, size.z, radius)`. It is never unwrapped, never
+added to the document, explorer, preview or saved output, and never affects the
+atlas, chart count, utilization, density, lit-object count or baked triangle
+count. The result summary marks a bake that used it. Occluders are black
+absorbers drawn in every hemisphere pass; with the plugin's one bounce they
+block sky without reflecting it.
+
+**Rationale.** `lightmap-studio@0.4.0` makes occlusion geometry a supported
+input, so the bake can reproduce the grounded preview's contact darkening
+without polluting the asset or the atlas. Keeping the option off preserves
+existing bake output. Deriving the quad from the plan's world-space positions
+keeps the document model independent of the three.js viewport and consistent
+with the bake transforms. The old zero-radiance emitter workaround is
+undocumented and deprecated by the studio.
+
+**Status.** Agreed 2026-12-02 (owner request). Implemented in
+`ao-ground-plane`; deployment pending.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -665,6 +690,14 @@ a `.gltf` with new external sidecars cannot be written by the plugin.
   UX.
 
 ## Change log
+
+- 2026-12-02 (5) AO ground plane: added an off-by-default **Ground plane**
+  option to the AO section. The bake derives a world-space quad from the plan
+  bounds and passes it as `lightmap-studio@0.4.0` `BakeInput.occluders`, so
+  it occludes sky without entering the document, atlas, counts or save. The
+  result summary marks grounded bakes; the headless smoke compares grounded and
+  plain means. D-37 records the decision; `ao-ground-plane` carries the spec
+  delta.
 
 - 2026-12-02 (4) TENON apply: added **Apply to document** to the generator
   panel. Apply copies the validated generated subtree under the TENON wrapper

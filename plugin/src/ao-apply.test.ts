@@ -169,6 +169,30 @@ function sceneDocument() {
 }
 
 describe('applyAoBakeResult', () => {
+  it('leaves the bake-only ground occluder out of the document', () => {
+    const { document } = sceneDocument()
+    const plan = collectAoBakePlan(document)
+    expect(plan.groundOccluder.positions).toHaveLength(12)
+
+    const nodesBefore = document.getRoot().listNodes().length
+    const meshesBefore = document.getRoot().listMeshes().length
+    const materialsBefore = document.getRoot().listMaterials().length
+    const outcome = applyAoBakeResult(document, plan, studioResult([litObject()]), png())
+
+    expect(document.getRoot().listNodes()).toHaveLength(nodesBefore)
+    expect(document.getRoot().listMeshes()).toHaveLength(meshesBefore)
+    expect(document.getRoot().listMaterials()).toHaveLength(materialsBefore)
+    expect(
+      document
+        .getRoot()
+        .listNodes()
+        .some((node) => node.getName().includes('ground')),
+    ).toBe(false)
+    expect(outcome.bakedPrimitives).toBe(1)
+    expect(outcome.bakedTriangles).toBe(2)
+    expect(outcome.droppedTriangles).toBe(1)
+  })
+
   it('rebuilds attributes through xref, attaches AO on TEXCOORD_1 and round-trips', async () => {
     const { document, primitive, material } = sceneDocument()
     const plan = collectAoBakePlan(document)

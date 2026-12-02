@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  AO_GROUND_PLANE_DEFAULT,
   AO_PADDING_DEFAULT,
   AO_TEXELS_PER_UNIT_DEFAULT,
   ao,
@@ -11,6 +12,7 @@ import {
 } from './ao-ui'
 
 afterEach(() => {
+  updateAo({ groundPlane: false })
   resetAo()
 })
 
@@ -48,5 +50,22 @@ describe('AO texel density', () => {
     resetAo()
     expect(ao.value.texelsPerUnit).toBe(32)
     expect(ao.value.phase).toBe('idle')
+  })
+})
+
+describe('AO ground plane', () => {
+  it('defaults to off', () => {
+    expect(AO_GROUND_PLANE_DEFAULT).toBe(false)
+    expect(ao.value.groundPlane).toBe(false)
+  })
+
+  it('keeps the choice across a reset', () => {
+    updateAo({ phase: 'ready', progress: 1, groundPlane: true })
+    resetAo()
+
+    expect(ao.value.groundPlane).toBe(true)
+    expect(ao.value.phase).toBe('idle')
+    expect(ao.value.progress).toBe(0)
+    expect(ao.value.result).toBeNull()
   })
 })

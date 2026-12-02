@@ -305,6 +305,28 @@ Exit criteria: the UV view renders a real GLB over its texture, switches back
 to 3D, the AO atlas action selects the baked texture and UV set, the unit/build
 gates pass, and the deployed shell passes the UV-view e2e check.
 
+## Post-M5 — bake-only AO ground plane
+
+**Status.** In progress on 2026-12-02; proposed in `ao-ground-plane`.
+
+**Goal.** Let users bake the contact darkening of the preview ground plane
+without adding that plane to the asset.
+
+Scope:
+
+- Off-by-default **Ground plane** checkbox in the AO section.
+- Derive a centred world-space quad from the bake plan's bounds, just below the
+  lowest point and sized like the preview plane (D-28); pass it as
+  `lightmap-studio@0.4.0` `BakeInput.occluders` (D-37).
+- Keep the quad out of the document, explorer, 3D preview and save, and out of
+  the atlas, chart count, utilization, density and baked counts.
+- Mark the completed bake in the AO result summary.
+- Prove with a headless grounded-vs-plain mean comparison and an e2e save check.
+
+Exit criteria: grounded AO is darker than plain AO with identical atlas
+metadata and counts; the saved file contains no ground geometry; the unit,
+build and e2e gates pass; the change is deployed.
+
 ## Verification strategy (all milestones)
 
 - Vitest unit tests for parsing/decision logic; curated CC0 Khronos

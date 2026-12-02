@@ -20,7 +20,7 @@ import {
   type TypedArrayConstructor,
   type mat4,
 } from '@gltf-transform/core'
-import type { MeshInput, StudioResult, UnwrappedObject, Vec3 } from 'lightmap-studio'
+import type { MeshInput, OccluderMeshInput, StudioResult, UnwrappedObject, Vec3 } from 'lightmap-studio'
 
 /** The AO atlas always occupies TEXCOORD_1 (see D-23). */
 export const AO_UV_SET = 1
@@ -64,6 +64,8 @@ export interface AoBakePlan {
   inputs: MeshInput[]
   /** Texture-coordinate set shared by every baked primitive (always 1). */
   uvSet: number
+  /** Bake-only ground quad derived from the plan's world-space bounds. */
+  groundOccluder: OccluderMeshInput
   /** Geometry that could not be baked, with a human-readable reason. */
   skipped: string[]
 }
@@ -304,6 +306,73 @@ function baseColor(material: Material | null): Vec3 {
   return [factor[0], factor[1], factor[2]]
 }
 
+/**
+ * Bake-only ground plane derived from the same world-space positions as the
+ * bake inputs. It matches the preview stage's placement (D-28): just below the
+ * lowest point, centred on the bounds, and sized from the asset. The plane is
+ * never written to the document.
+ */
+export function buildGroundOccluder(entries: readonly AoEntry[]): OccluderMeshInput {
+  let minX = Infinity
+  let minY = Infinity
+  let minZ = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  let maxZ = -Infinity
+  for (const entry of entries) {
+    const positions = entry.positions
+    for (let index = 0; index + 2 < positions.length; index += 3) {
+      const x = positions[index]!
+      const y = positions[index + 1]!
+      const z = positions[index + 2]!
+      if (x < minX) minX = x
+      if (y < minY) minY = y
+      if (z < minZ) minZ = z
+      if (x > maxX) maxX = x
+      if (y > maxY) maxY = y
+      if (z > maxZ) maxZ = z
+    }
+  }
+  if (!Number.isFinite(minX)) {
+    throw new AoBakeError('empty', 'The document has no triangle geometry that can be baked.')
+  }
+
+  const sizeX = maxX - minX
+  const sizeY = maxY - minY
+  const sizeZ = maxZ - minZ
+  const radius = Math.max(0.5 * Math.hypot(sizeX, sizeY, sizeZ), 0.001)
+  const centerX = (minX + maxX) / 2
+  const centerZ = (minZ + maxZ) / 2
+  const half = Math.max(sizeX, sizeZ, radius) * 25
+  const y = minY - radius * 0.002
+
+  const positions = new Float32Array([
+    centerX - half,
+    y,
+    centerZ - half,
+    centerX + half,
+    y,
+    centerZ - half,
+    centerX + half,
+    y,
+    centerZ + half,
+    centerX - half,
+    y,
+    centerZ + half,
+  ])
+  const normals = new Float32Array(12)
+  for (let index = 1; index < normals.length; index += 3) normals[index] = 1
+
+  return {
+    name: 'AO ground plane',
+    positions,
+    normals,
+    // Upward-facing winding. The studio disables face culling, so the quad is
+    // a valid occluder from either side regardless.
+    indices: new Uint32Array([0, 2, 1, 0, 3, 2]),
+  }
+}
+
 /** Builds lightmapper inputs and the write-back bookkeeping from a document. */
 export function collectAoBakePlan(document: Document): AoBakePlan {
   const entries: AoEntry[] = []
@@ -407,7 +476,7 @@ export function collectAoBakePlan(document: Document): AoBakePlan {
     throw new AoBakeError('empty', 'The document has no triangle geometry that can be baked.')
   }
 
-  return { entries, inputs, uvSet: chooseAoUvSet(document), skipped }
+  return { entries, inputs, uvSet: chooseAoUvSet(document), skipped, groundOccluder: buildGroundOccluder(entries) }
 }
 
 type AttributeType = ReturnType<Accessor['getType']>

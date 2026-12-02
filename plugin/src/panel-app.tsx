@@ -261,6 +261,21 @@ function AoBake() {
           </select>
         </label>
       </div>
+      <label
+        class="ao-ground-plane"
+        title="Bake contact darkening against a bake-only ground plane; it is never added to the document"
+      >
+        <input
+          data-ao-ground-plane
+          type="checkbox"
+          checked={state.groundPlane}
+          disabled={busy}
+          onChange={(event) =>
+            panelActions.current?.setAoGroundPlane(event.currentTarget.checked)
+          }
+        />
+        <span>Ground plane</span>
+      </label>
       <div class="ao-actions">
         <button
           type="button"
@@ -298,6 +313,7 @@ function AoBake() {
             {state.result.width}×{state.result.height} atlas · padding {state.result.padding} ·{' '}
             {Math.round(state.result.utilization * 100)}% used · {state.result.triangles}{' '}
             triangles · {state.result.charts} charts · TEXCOORD_{state.result.uvSet}
+            {state.result.groundPlane ? ' · ground plane' : ''}
             {state.result.droppedTriangles > 0
               ? ` · ${state.result.droppedTriangles} dropped triangles`
               : ''}

@@ -405,7 +405,7 @@ test('UV view shows the texture layout and switches back to 3D', async ({ page }
   await expect(frame.locator('.stage canvas')).toBeVisible()
 })
 
-test('AO bake opens the atlas in the UV view', async ({ page }) => {
+test('AO bake with the ground plane opens the atlas in the UV view', async ({ page }) => {
   await bootstrap(page, [
     'box-textured/BoxTextured.gltf',
     'box-textured/BoxTextured0.bin',
@@ -418,9 +418,13 @@ test('AO bake opens the atlas in the UV view', async ({ page }) => {
   await density.fill('4')
   await density.blur()
   await panel.locator('[data-ao-padding]').selectOption('0')
+  const ground = panel.locator('[data-ao-ground-plane]')
+  await expect(ground).not.toBeChecked()
+  await ground.check()
   await panel.locator('[data-action="bake-ao"]').click()
   await expect(panel.locator('[data-ao-result]')).toBeVisible({ timeout: 60_000 })
   await expect(panel.locator('[data-ao-result]')).toContainText('padding 0')
+  await expect(panel.locator('[data-ao-result]')).toContainText('ground plane')
 
   await panel.locator('[data-action="show-atlas"]').click()
   const uv = frame.locator('.uv-view-panel')
@@ -428,6 +432,21 @@ test('AO bake opens the atlas in the UV view', async ({ page }) => {
   await expect(uv.locator('[data-uv-set]')).toHaveValue('1')
   await expect(uv.locator('[data-uv-status]')).toContainText('Atlas')
   await expect(uv.locator('[data-uv-status]')).toContainText('padding 0')
+
+  await page.locator('.tab-title').first().click()
+  await page.keyboard.press('Control+S')
+  await page.waitForFunction(
+    () => (window.__EXO_E2E__.writes['/box-textured/BoxTextured.gltf'] ?? 0) > 0,
+    undefined,
+    { timeout: 20_000 },
+  )
+  const saved = await page.evaluate(
+    () => window.__EXO_E2E__.text('/box-textured/BoxTextured.gltf'),
+  )
+  const savedJson = JSON.parse(saved) as { nodes?: unknown[]; meshes?: unknown[] }
+  expect(savedJson.nodes).toHaveLength(2)
+  expect(savedJson.meshes).toHaveLength(1)
+  expect(saved).not.toContain('AO ground plane')
 })
 
 test('Draco-compressed mesh renders with vendored decoders', async ({ page }) => {

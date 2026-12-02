@@ -39,6 +39,7 @@ function baseSnapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
         quality: 'preview',
         texelsPerUnit: 16,
         padding: 8,
+        groundPlane: false,
         progress: 0,
         result: null,
         error: null,
@@ -99,6 +100,7 @@ function actions(overrides: Partial<PanelActions> = {}): PanelActions {
     setAoQuality: vi.fn(),
     setAoTexelsPerUnit: vi.fn(),
     setAoPadding: vi.fn(),
+    setAoGroundPlane: vi.fn(),
     showAtlas: vi.fn(),
     bakeAo: vi.fn(),
     cancelAo: vi.fn(),
@@ -241,6 +243,12 @@ describe('ambient occlusion UI', () => {
     padding.value = '4'
     padding.dispatchEvent(new Event('change', { bubbles: true }))
     expect(api.setAoPadding).toHaveBeenCalledWith(4)
+
+    const ground = root!.querySelector('[data-ao-ground-plane]') as HTMLInputElement
+    expect(ground.checked).toBe(false)
+    ground.checked = true
+    ground.dispatchEvent(new Event('change', { bubbles: true }))
+    expect(api.setAoGroundPlane).toHaveBeenCalledWith(true)
   })
 
   it('hides the section for a read-only document', () => {
@@ -280,6 +288,9 @@ describe('ambient occlusion UI', () => {
     expect((root!.querySelector('[data-action="bake-ao"]') as HTMLButtonElement).disabled).toBe(
       true,
     )
+    expect(
+      (root!.querySelector('[data-ao-ground-plane]') as HTMLInputElement).disabled,
+    ).toBe(true)
     ;(root!.querySelector('[data-action="cancel-ao"]') as HTMLButtonElement).click()
     expect(api.cancelAo).toHaveBeenCalledTimes(1)
   })
@@ -299,6 +310,7 @@ describe('ambient occlusion UI', () => {
         uvSet: 1,
         texelsPerUnit: 16,
         padding: 8,
+        groundPlane: true,
         utilization: 0.81,
         droppedTriangles: 2,
         skippedPrimitives: 1,
@@ -316,6 +328,7 @@ describe('ambient occlusion UI', () => {
     expect(text).toContain('81% used')
     expect(text).toContain('120 triangles')
     expect(text).toContain('TEXCOORD_1')
+    expect(text).toContain('ground plane')
     expect(text).toContain('2 dropped triangles')
     ;(root!.querySelector('[data-action="show-atlas"]') as HTMLButtonElement).click()
     expect(api.showAtlas).toHaveBeenCalledTimes(1)

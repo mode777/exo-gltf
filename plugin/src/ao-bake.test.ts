@@ -5,9 +5,11 @@ import {
   AO_UV_SET,
   AoBakeError,
   aoUvConflictReason,
+  buildGroundOccluder,
   chooseAoUvSet,
   collectAoBakePlan,
   hasBakeableGeometry,
+  type AoBakePlan,
 } from './ao-bake'
 
 function accessor(
@@ -89,6 +91,113 @@ describe('collectAoBakePlan', () => {
     document.createScene('empty')
     expect(() => collectAoBakePlan(document)).toThrow(AoBakeError)
     expect(() => collectAoBakePlan(document)).toThrow(/no triangle geometry/i)
+  })
+})
+
+function worldBounds(plan: AoBakePlan) {
+  let minX = Infinity
+  let minY = Infinity
+  let minZ = Infinity
+  let maxX = -Infinity
+  let maxY = -Infinity
+  let maxZ = -Infinity
+  for (const entry of plan.entries) {
+    for (let index = 0; index + 2 < entry.positions.length; index += 3) {
+      const x = entry.positions[index]!
+      const y = entry.positions[index + 1]!
+      const z = entry.positions[index + 2]!
+      minX = Math.min(minX, x)
+      minY = Math.min(minY, y)
+      minZ = Math.min(minZ, z)
+      maxX = Math.max(maxX, x)
+      maxY = Math.max(maxY, y)
+      maxZ = Math.max(maxZ, z)
+    }
+  }
+  const sizeX = maxX - minX
+  const sizeY = maxY - minY
+  const sizeZ = maxZ - minZ
+  const radius = Math.max(0.5 * Math.hypot(sizeX, sizeY, sizeZ), 0.001)
+  return {
+    centerX: (minX + maxX) / 2,
+    centerZ: (minZ + maxZ) / 2,
+    radius,
+    half: Math.max(sizeX, sizeZ, radius) * 25,
+    y: minY - radius * 0.002,
+  }
+}
+
+function expectGroundMatchesWorldBounds(plan: AoBakePlan): void {
+  const bounds = worldBounds(plan)
+  const ground = plan.groundOccluder
+  expect(ground.name).toBe('AO ground plane')
+  expect(ground.positions).toHaveLength(12)
+  expect(Array.from(ground.indices)).toEqual([0, 2, 1, 0, 3, 2])
+
+  const expectedX = [
+    bounds.centerX - bounds.half,
+    bounds.centerX + bounds.half,
+    bounds.centerX + bounds.half,
+    bounds.centerX - bounds.half,
+  ]
+  const expectedZ = [
+    bounds.centerZ - bounds.half,
+    bounds.centerZ - bounds.half,
+    bounds.centerZ + bounds.half,
+    bounds.centerZ + bounds.half,
+  ]
+  for (let vertex = 0; vertex < 4; vertex += 1) {
+    expect(ground.positions[vertex * 3]).toBeCloseTo(expectedX[vertex]!, 4)
+    expect(ground.positions[vertex * 3 + 1]).toBeCloseTo(bounds.y, 4)
+    expect(ground.positions[vertex * 3 + 2]).toBeCloseTo(expectedZ[vertex]!, 4)
+    expect(ground.normals[vertex * 3]).toBe(0)
+    expect(ground.normals[vertex * 3 + 1]).toBe(1)
+    expect(ground.normals[vertex * 3 + 2]).toBe(0)
+  }
+
+  // Both triangles wind upward; the studio disables culling, so this is a
+  // convenience rather than a requirement for occlusion.
+  for (const triangle of [
+    [0, 2, 1],
+    [0, 3, 2],
+  ]) {
+    const a = triangle[0]! * 3
+    const b = triangle[1]! * 3
+    const c = triangle[2]! * 3
+    const abx = ground.positions[b]! - ground.positions[a]!
+    const abz = ground.positions[b + 2]! - ground.positions[a + 2]!
+    const acx = ground.positions[c]! - ground.positions[a]!
+    const acz = ground.positions[c + 2]! - ground.positions[a + 2]!
+    expect(abz * acx - abx * acz).toBeGreaterThan(0)
+  }
+}
+
+describe('ground occluder', () => {
+  it('derives a centred quad below the lowest world-space point', () => {
+    const { document } = triangleDocument({ translation: [2, 3, 4] })
+    const plan = collectAoBakePlan(document)
+
+    expectGroundMatchesWorldBounds(plan)
+    expect(plan.entries).toHaveLength(1)
+    expect(plan.inputs).toHaveLength(1)
+    expect(plan.inputs.some((input) => input.name === plan.groundOccluder.name)).toBe(false)
+    expect(document.getRoot().listMeshes()).toHaveLength(1)
+  })
+
+  it('follows node translation, rotation and scale in world space', () => {
+    const { document, node } = triangleDocument()
+    node
+      .setTranslation([10, -2, 4])
+      .setRotation([0, Math.SQRT1_2, 0, Math.SQRT1_2])
+      .setScale([2, 3, 4])
+    const plan = collectAoBakePlan(document)
+
+    expect(Array.from(plan.entries[0]!.positions)).toEqual([10, -2, 4, 10, -2, 2, 10, 1, 4])
+    expectGroundMatchesWorldBounds(plan)
+  })
+
+  it('rejects an empty entry list', () => {
+    expect(() => buildGroundOccluder([])).toThrow(/no triangle geometry/i)
   })
 })
 

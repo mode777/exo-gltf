@@ -95,7 +95,7 @@ presentation-only and never changes the document or dirty state (D-32, D-33).
 ## Ambient-occlusion bake
 
 The side panel's **Ambient occlusion** section bakes AO with
-`lightmap-studio@0.3.0` (xatlas unwrap + WebGL2 lightmapper). `draft`,
+`lightmap-studio@0.4.0` (xatlas unwrap + WebGL2 lightmapper). `draft`,
 `preview` and `final` select the studio quality profile. The bake sizes its
 shared atlas by **Texels/unit** (default 16, 0.1–512), so small props and
 large scenes get proportional density instead of a fixed pixel budget; the
@@ -106,6 +106,20 @@ exposed separately. `lightmap-studio`/xatlas use whole-texel padding; 0 and 1
 are the tightest settings and can let AO dilation bleed, while 0.5 or 0.2 are
 not supported. The AO bake uses one bounce against a uniform white sky.
 Progress and Cancel are shown while it runs.
+
+**Ground plane** (off by default) adds a bake-only quad just below the asset's
+lowest world-space point, matching the preview ground plane's placement. It is
+passed to `lightmap-studio` as a `BakeInput.occluders` mesh, so it blocks sky
+from the lower hemisphere and produces contact darkening. The quad is never
+unwrapped, added to the atlas, explorer, preview or saved file, and it does not
+change atlas size, chart count, utilization, density, lit-object count or
+baked triangle count. Occluders are black absorbers: with one bounce the plane
+only blocks light rather than reflecting it, so the baked contact term can look
+stronger than the theme-colored preview floor. The plane uses the same relative
+offset as the preview; vertices within the bake's `zNear` of it can lose a small
+near cap, and surfaces more than the preset `zFar` (100 world units) above it
+are outside the contact region. The result summary marks a bake that used the
+ground plane.
 
 A successful bake writes a standard glTF `occlusionTexture` sampled on
 `TEXCOORD_1` onto every baked material, rebuilds the affected primitives

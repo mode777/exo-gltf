@@ -910,6 +910,9 @@ async function main(): Promise<void> {
         if (padding !== null) updateAo({ padding })
         return
       }
+      case 'set-ao-ground-plane':
+        updateAo({ groundPlane: command.groundPlane })
+        return
       case 'show-atlas':
         showAtlasView()
         return
@@ -1201,6 +1204,7 @@ async function main(): Promise<void> {
     }
 
     const quality = ao.value.quality
+    const groundPlane = ao.value.groundPlane
     const settings: AoBakeSettings = {
       quality,
       texelsPerUnit: ao.value.texelsPerUnit,
@@ -1218,6 +1222,7 @@ async function main(): Promise<void> {
     try {
       const result = await bakeAo(plan.inputs, {
         settings,
+        occluders: groundPlane ? [plan.groundOccluder] : undefined,
         signal: controller.signal,
         onProgress: (progress) => {
           const next = Math.min(1, Math.max(0, progress.fraction))
@@ -1247,6 +1252,7 @@ async function main(): Promise<void> {
           uvSet: outcome.uvSet,
           texelsPerUnit: outcome.atlas.texelsPerUnit,
           padding: outcome.atlas.padding,
+          groundPlane,
           utilization: outcome.atlas.utilization,
           droppedTriangles: outcome.droppedTriangles,
           skippedPrimitives: plan.skipped.length,
