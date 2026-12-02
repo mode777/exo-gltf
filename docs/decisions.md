@@ -527,7 +527,9 @@ density rather than coupling both.
 
 **Status.** Agreed 2026-12-02 (owner request). Implemented in the
 `m5-ao-bake` change; supersedes D-20's `0.2.0` engine pin for the density API
-and D-27's fixed-atlas default. Not yet released.
+and D-27's fixed-atlas default. Released as plugin `0.6.0` and deployed in
+workflow 46854350058; the deployed manifest reports `0.6.0` and the panel
+bundle exposes the **Texels/unit** control.
 
 ## Open items
 
@@ -551,7 +553,8 @@ and D-27's fixed-atlas default. Not yet released.
   numeric **Texels/unit** control (default 16, 0.1–512) in the shell side
   panel. The result summary shows the effective density after the studio's
   4096 cap. D-30 records the decision; the `m5-ao-bake` change carries the
-  spec delta. Not yet released.
+  spec delta. Released as plugin `0.6.0` and deployed in workflow
+  46854350058.
 
 - 2026-12-01 (3) Shell side panel: moved the Structure, Inspector, Reference
   repairs, Ambient occlusion and TENON generator UI out of the editor iframe

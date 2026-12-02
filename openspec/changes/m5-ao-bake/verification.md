@@ -88,6 +88,21 @@ save.
   512/1024 square; the smoke reaches `scene.atlas.texelsPerUnit === 16`, and
   the `occlusionTexture`/`TEXCOORD_1`/embedded-resource assertions still pass.
 
+### Release
+
+- Plugin version bumped to `0.6.0` in `plugin/package.json`, the public
+  manifest, the lockfile and `plugin.test.ts`.
+- Commit `9066509` pushed to `main`; workflow
+  [46854350058](https://github.com/mode777/exo-gltf/actions/runs/46854350058)
+  completed successfully:
+  - build: 32 files / 240 tests and production build — pass
+  - e2e-local: full suite against the local build — pass
+  - deploy: GitHub Pages — pass
+  - e2e-deployed: full suite against the deployed build — pass
+- `https://mode777.github.io/exo-gltf/exo-manifest.json` reports `0.6.0`;
+  `panel.html` is served with HTTP 200, its panel bundle contains the
+  **Texels/unit** control, and both wasm assets return HTTP 200.
+
 ## Not yet verified
 
 - Manual AO interaction in the deployed Exo shell on a real workspace asset

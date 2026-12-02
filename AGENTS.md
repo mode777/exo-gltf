@@ -54,9 +54,9 @@ M5 (`m5-ao-bake`, active 2026-12-01) adds ambient-occlusion baking with
 self-contained saves. D-20 to D-27 record the engine, extraction/write-back,
 UV-set policy, PNG format, save rule, revision lifecycle and UI; D-30 upgrades
 the engine to `0.3.0` and replaces the fixed atlas with a **Texels/unit**
-density control (default 16). The original scope is deployed as plugin
-`0.3.0`; the density follow-up is unit/headless verified but not yet released.
-Only the archive remains.
+density control (default 16). The original scope was deployed as plugin
+`0.3.0`; the density follow-up is deployed as plugin `0.6.0` in workflow
+46854350058. Only the archive remains.
 
 Post-M5 (`preview-ground-and-shadows`) adds a theme-aware ground plane and a
 shadow-casting directional key light with asset-scaled shadow bounds (D-28).

@@ -160,8 +160,8 @@ unit, build and full e2e suites pass.
 
 **Status.** Original scope delivered and deployed on 2026-12-01 as plugin
 `0.3.0` (workflow 46650668534). The D-30 density follow-up is implemented,
-unit/headless verified and not yet released; `openspec/changes/m5-ao-bake`
-remains active until archive.
+unit/headless verified and released as plugin `0.6.0` (workflow 46854350058);
+`openspec/changes/m5-ao-bake` remains active until archive.
 
 **Goal.** Let users bake ambient occlusion for an opened glTF/GLB and save it
 inside the same container as a standard glTF `occlusionTexture` on
