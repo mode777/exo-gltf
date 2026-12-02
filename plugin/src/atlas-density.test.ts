@@ -32,10 +32,13 @@ describe('atlas density and padding', () => {
     const meshes = eightQuads()
     const dense = await unwrapMeshes(meshes, { module, texelsPerUnit: 16, padding: 8 })
     const tight = await unwrapMeshes(meshes, { module, texelsPerUnit: 16, padding: 2 })
+    const zero = await unwrapMeshes(meshes, { module, texelsPerUnit: 16, padding: 0 })
     const low = await unwrapMeshes(meshes, { module, texelsPerUnit: 4, padding: 2 })
 
     expect(tight.atlas.width).toBeLessThan(dense.atlas.width)
+    expect(zero.atlas.width).toBeLessThan(tight.atlas.width)
     expect(low.atlas.width).toBeLessThan(tight.atlas.width)
+    expect(zero.atlas.padding).toBe(0)
     expect(tight.atlas.padding).toBe(2)
     expect(dense.atlas.padding).toBe(8)
     expect(low.atlas.texelsPerUnit).toBe(4)

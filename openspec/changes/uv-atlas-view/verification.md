@@ -8,16 +8,20 @@ Change: `uv-atlas-view`
 Measured with `lightmap-studio@0.3.0` and `xatlas-wasm@0.2.0` on
 `DamagedHelmet.glb` (15,452 triangles, 843 charts):
 
-| padding | 1 texel/unit | 16 texels/unit |
-|---|---|---|
-| 2 | 248×248 | 300×304 |
-| 4 | 376×376 | 432×436 |
-| 8 | 644×644 | 692×696 |
+| padding | 1 texel/unit | 4 texels/unit | 16 texels/unit |
+|---|---|---|---|
+| 0 | — | 120×124 | 172×168 |
+| 1 | — | 138×138 | 222×226 |
+| 2 | 248×248 | 248×252 | 300×304 |
+| 4 | 376×376 | 380×384 | 432×436 |
+| 8 | 644×644 | 644×644 | 692×696 |
 
 The fixed 8-texel padding, not the density, dominated the atlas size. The
-control now exposes padding and the UV view shows the chart gaps directly. A
-synthetic 8-quad regression test asserts that lowering padding or density
-shrinks the atlas.
+control now exposes padding (including 0 and 1) and the UV view shows the chart
+gaps directly. xatlas/`lightmap-studio` accept whole texels only, so
+fractional values such as 0.5 or 0.2 are rejected; 0 and 1 are the tightest
+settings. A synthetic 8-quad regression test asserts that lowering padding
+(including to 0) or density shrinks the atlas.
 
 ## Automated
 
@@ -58,18 +62,18 @@ tiles (the asset uses V 1–2 with REPEAT wrapping), the colored chart overlay,
 the updated status line and the corrected empty-state/toolbar placement.
 
 The AO flow test (`AO bake opens the atlas in the UV view`) opens
-`BoxTextured.gltf`, sets 4 texels/unit and padding 2, bakes, activates **View
+`BoxTextured.gltf`, sets 4 texels/unit and padding 0, bakes, activates **View
 atlas** and asserts UV1 plus the atlas status:
 
 ```text
 Running 1 test using 1 worker
-[1/1] tests/preview.spec.ts:680:1 › AO bake opens the atlas in the UV view
-  1 passed (20.7s)
+[1/1] tests/preview.spec.ts:408:1 › AO bake opens the atlas in the UV view
+  1 passed (19.6s)
 ```
 
-The captured atlas view showed six colored chart islands in a 32×20 atlas,
-`padding 2`, `100% used`, and the panel showing `4 texels/unit · 32×20 atlas ·
-padding 2 · 100% used · 12 triangles · 6 charts · TEXCOORD_1`.
+The captured atlas view showed six colored chart islands in a 24×16 atlas,
+`padding 0`, `100% used`, and the panel showing `4 texels/unit · 24×16 atlas ·
+padding 0 · 100% used · 12 triangles · 6 charts · TEXCOORD_1`.
 
 Final combined run with the committed test file:
 
@@ -77,7 +81,7 @@ Final combined run with the committed test file:
 Running 2 tests using 1 worker
 [1/2] tests/preview.spec.ts:390:1 › UV view shows the texture layout and switches back to 3D
 [2/2] tests/preview.spec.ts:408:1 › AO bake opens the atlas in the UV view
-  2 passed (31.5s)
+  2 passed (31.4s)
 ```
 
 ## Release

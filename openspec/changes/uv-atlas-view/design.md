@@ -43,12 +43,13 @@ uses it around every chart, so the control has to be explicit.
 
 ### D-31 AO chart padding is user-controlled
 
-The AO section gets a **Padding** select with 2, 4, 8, 12, 16, 24 and 32
+The AO section gets a **Padding** select with 0, 1, 2, 4, 8, 12, 16, 24 and 32
 texels; the default stays 8 and the chosen value is passed as
 `atlas.padding`. The result summary shows the effective padding and atlas
-utilization. The hint states that padding is reserved per chart and limits the
-minimum atlas size. Lower padding is a deliberate trade-off against dilation
-bleed; the default is unchanged to protect AO quality.
+utilization. The hint states that padding is reserved per chart, that 0–2
+gives the smallest atlases, and that lower padding can let AO dilation bleed.
+`lightmap-studio`/xatlas define padding as whole texels, so 0 and 1 are the
+tightest possible settings; fractional values are not accepted.
 
 ### D-32 UV view is a canvas 2D surface over the document model
 

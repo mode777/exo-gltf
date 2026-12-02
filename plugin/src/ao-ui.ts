@@ -12,7 +12,7 @@ export const AO_TEXELS_PER_UNIT_MAX = 512
 
 /** Per-chart padding in atlas texels. It sets a floor on atlas size at low density. */
 export const AO_PADDING_DEFAULT = 8
-export const AO_PADDING_OPTIONS = [2, 4, 8, 12, 16, 24, 32] as const
+export const AO_PADDING_OPTIONS = [0, 1, 2, 4, 8, 12, 16, 24, 32] as const
 
 /** Rounds and bounds a user-supplied density; null means the value is invalid. */
 export function normalizeAoTexelsPerUnit(value: number): number | null {

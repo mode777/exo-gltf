@@ -31,6 +31,8 @@ describe('AO texel density', () => {
   })
 
   it('validates chart padding and keeps it across a reset', () => {
+    expect(normalizeAoPadding(0)).toBe(0)
+    expect(normalizeAoPadding(1)).toBe(1)
     expect(normalizeAoPadding(8)).toBe(8)
     expect(normalizeAoPadding(2.5)).toBeNull()
     expect(normalizeAoPadding(-1)).toBeNull()

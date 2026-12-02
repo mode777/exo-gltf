@@ -32,7 +32,7 @@
 - [x] 6.1 Upgrade `lightmap-studio` to `^0.3.0` and switch `bakeAo` from `atlas.size` to `atlas.texelsPerUnit`, keeping 8-texel padding and one bounce
 - [x] 6.2 Add the shell-panel **Texels/unit** control (default 16, 0.1–512), the `set-ao-texels-per-unit` intent, editor validation, and the effective density in the result summary; verify with jsdom and state tests
 - [x] 6.3 Run typecheck, the full unit suite, the production build and the headless AO smoke; confirm the density-mode atlas reports the requested 16 texels/unit
-- [x] 6.4 Add the **Padding** control (2–32 texels, default 8), pass it to `lightmap-studio`, and report padding and utilization in the result; document that per-chart padding sets a low-density size floor
+- [x] 6.4 Add the **Padding** control (0–32 texels, default 8), pass it to `lightmap-studio`, and report padding and utilization in the result; document that per-chart padding sets a low-density size floor and that xatlas accepts whole texels only
 - [x] 6.5 Add **View atlas** to the AO result and open the UV view on `TEXCOORD_1` with the occlusion texture (D-33 in `uv-atlas-view`)
 
 ## Workflow follow-up

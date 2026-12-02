@@ -248,7 +248,7 @@ function AoBake() {
             data-ao-padding
             value={state.padding}
             disabled={busy}
-            title="Chart padding in atlas texels; it sets a size floor at low density"
+            title="Chart padding in whole atlas texels (0–32); lower values can let dilation bleed"
             onChange={(event) =>
               panelActions.current?.setAoPadding(Number(event.currentTarget.value))
             }
@@ -272,8 +272,8 @@ function AoBake() {
         </button>
       </div>
       <p class="ao-hint">
-        Padding is reserved around every chart, so it limits how small a
-        low-density atlas can get.
+        Padding is reserved around every chart. 0–2 gives the smallest atlases
+        but can let AO dilation bleed across charts.
       </p>
       {busy ? (
         <div class="ao-progress">
@@ -314,10 +314,10 @@ function AoBake() {
           </button>
         </div>
       ) : null}
-      {state.result && state.result.charts > 100 && state.result.padding > 4 ? (
+      {state.result && state.result.charts > 100 && state.result.padding > 1 ? (
         <p class="ao-hint" data-ao-padding-hint>
           {state.result.charts} charts with padding {state.result.padding} dominate this
-          atlas; lowering padding may shrink it.
+          atlas; lowering padding — 0 and 1 are available — may shrink it.
         </p>
       ) : null}
       {state.error ? (

@@ -167,12 +167,11 @@ the existing save contract and conflict handling.
 ### Requirement: Bake settings are bounded and deterministic
 
 The plugin SHALL size the shared atlas by the selected texel density, SHALL
-offer a numeric density control defaulting to 16 texels per world unit, SHALL
-offer a chart-padding control defaulting to 8 texels, SHALL use one bounce by
-default, SHALL apply the same settings to repeated bakes, and SHALL produce
-identical AO bytes for the same document and settings. The result SHALL report
-the effective density, padding and utilization after the studio's
-maximum-atlas-size cap.
+offer a numeric density control defaulting to 16 texels per world unit, and
+SHALL offer a chart-padding control defaulting to 8 texels and including 0. It
+SHALL use one bounce by default, SHALL apply the same settings to repeated
+bakes, and SHALL produce identical AO bytes for the same document and settings.
+Padding is a whole-texel count; fractional values are not valid.
 
 #### Scenario: Default settings
 
@@ -182,17 +181,17 @@ maximum-atlas-size cap.
 #### Scenario: Density control
 
 - **WHEN** the user sets the density to 32 texels per unit and bakes
-- **THEN** the atlas is packed at that density and the result reports the effective density
+- **THEN** the atlas is packed at that density
 
 #### Scenario: Padding control
 
 - **WHEN** the user reduces chart padding and bakes with the same density
 - **THEN** the packed atlas can shrink because each chart reserves less margin
 
-#### Scenario: Maximum atlas size
+#### Scenario: Zero padding
 
-- **WHEN** the requested density would produce an atlas larger than the studio cap
-- **THEN** the bake reduces the density deterministically and the result reports the effective value
+- **WHEN** the user selects 0 texels of padding
+- **THEN** the bake uses the tightest pack the studio supports and reports padding 0, leaving the bilinear safety margin and AO dilation trade-off to the user
 
 #### Scenario: Repeated bake
 
@@ -203,3 +202,13 @@ maximum-atlas-size cap.
 
 - **WHEN** the user selects `draft`
 - **THEN** the sampling profile changes while the chosen density, padding and single-bounce AO rule stay in effect
+
+### Requirement: The bake result reports effective atlas settings
+
+The result summary SHALL report the effective density, chart padding and
+utilization after the studio's maximum-atlas-size cap.
+
+#### Scenario: Maximum atlas size
+
+- **WHEN** the requested density would produce an atlas larger than the studio cap
+- **THEN** the bake reduces the density deterministically and the result reports the effective value

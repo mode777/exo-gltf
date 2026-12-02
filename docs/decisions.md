@@ -533,21 +533,26 @@ bundle exposes the **Texels/unit** control.
 
 ### D-31 AO chart padding — user-controlled, default 8
 
-**Decision.** The AO section exposes chart padding as a select with 2, 4, 8,
-12, 16, 24 and 32 texels; the default stays 8 and the value is passed as
+**Decision.** The AO section exposes chart padding as a select with 0, 1, 2,
+4, 8, 12, 16, 24 and 32 texels; the default stays 8 and the value is passed as
 `atlas.padding`. The result summary reports the padding used and the atlas
 utilization. The section explains that padding is reserved around every chart
-and limits the minimum atlas size at low density.
+and that 0–2 trades atlas size against dilation bleed. `lightmap-studio` and
+xatlas define padding as whole texels and reject fractional values, so
+sub-texel settings such as 0.5 or 0.2 are not offered; 0 and 1 are the tightest
+available values. At 0 the packer's bilinear safety margin remains, but AO
+dilation has no explicit gap to expand into.
 
 **Rationale.** Density reduction appeared ineffective because per-chart padding
 dominated. On `DamagedHelmet.glb` (843 charts), padding 8 packs 644×644 at
-1 texel/unit and 692×696 at 16; padding 2 packs 248×248 and 300×304. Exposing
-padding makes the trade-off explicit while keeping the safer default for AO
+1 texel/unit and 692×696 at 16; padding 2 packs 248×248 and 300×304; padding 1
+packs 138×138 and 222×226; padding 0 packs 120×124 and 172×168. Exposing the
+low values makes the trade-off explicit while keeping the safer default for AO
 dilation.
 
 **Status.** Agreed 2026-12-02 (owner request), together with D-32/D-33.
 Implemented in `uv-atlas-view`; released as plugin `0.7.0` and deployed in
-workflow 46863753414.
+workflow 46863753414. The 0/1 options follow up in `0.7.1`.
 
 ### D-32 UV view — canvas 2D over the document model
 
@@ -604,6 +609,12 @@ released as plugin `0.7.0` and deployed in workflow 46863753414.
   dependency.
 
 ## Change log
+
+- 2026-12-02 (3) Tight AO padding: added 0 and 1 texel options to the chart
+  padding select. `lightmap-studio`/xatlas use whole-texel padding, so
+  fractional values are rejected; 0 and 1 are the tightest available settings.
+  The hint and result warning now call out the dilation trade-off. D-31
+  records the range; released as plugin `0.7.1`.
 
 - 2026-12-02 (2) UV/atlas view and AO padding: added a canvas 2D `3D | UV`
   editor switch with UV-set/texture selection, colored chart boundaries,

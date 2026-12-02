@@ -11,9 +11,10 @@ UV set is usable.
 
 ## What Changes
 
-- Add a **Chart padding** control to the AO section (2–32 texels, default 8),
+- Add a **Chart padding** control to the AO section (0–32 texels, default 8),
   pass it to `lightmap-studio`, and report the padding and utilization in the
-  result summary.
+  result summary. Padding is a whole-texel count in xatlas, so 0 and 1 are the
+  tightest settings; fractional values are not supported.
 - Add a **UV** view to the editor stage as an alternative to the 3D view:
   - a canvas rendering of the selected `TEXCOORD_n` layout over a selected
     texture, with UV islands/chart boundaries colored, zoom/pan and fit;

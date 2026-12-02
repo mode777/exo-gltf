@@ -14,7 +14,7 @@
 
 ## 3. AO padding and atlas entry point
 
-- [x] 3.1 Add the AO padding state/control (2–32 texels, default 8), pass it to `lightmap-studio`, and report padding/utilization in the result.
+- [x] 3.1 Add the AO padding state/control (0–32 texels, default 8), pass it to `lightmap-studio`, and report padding/utilization in the result.
 - [x] 3.2 Add the **View atlas** action and `show-atlas` panel intent; open the UV view on the occlusion texture and its UV set.
 - [x] 3.3 Update AO component/state tests for padding and the atlas action.
 

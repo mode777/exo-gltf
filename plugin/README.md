@@ -100,9 +100,11 @@ The side panel's **Ambient occlusion** section bakes AO with
 shared atlas by **Texels/unit** (default 16, 0.1–512), so small props and
 large scenes get proportional density instead of a fixed pixel budget; the
 studio's 4096-pixel cap still applies and the result summary reports the
-effective density. **Padding** (2–32 texels, default 8) is reserved around
+effective density. **Padding** (0–32 texels, default 8) is reserved around
 every chart and sets a floor on the atlas size at low density, so it is
-exposed separately. The AO bake uses one bounce against a uniform white sky.
+exposed separately. `lightmap-studio`/xatlas use whole-texel padding; 0 and 1
+are the tightest settings and can let AO dilation bleed, while 0.5 or 0.2 are
+not supported. The AO bake uses one bounce against a uniform white sky.
 Progress and Cancel are shown while it runs.
 
 A successful bake writes a standard glTF `occlusionTexture` sampled on

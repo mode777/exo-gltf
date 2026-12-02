@@ -417,17 +417,17 @@ test('AO bake opens the atlas in the UV view', async ({ page }) => {
   const density = panel.locator('[data-ao-texels-per-unit]')
   await density.fill('4')
   await density.blur()
-  await panel.locator('[data-ao-padding]').selectOption('2')
+  await panel.locator('[data-ao-padding]').selectOption('0')
   await panel.locator('[data-action="bake-ao"]').click()
   await expect(panel.locator('[data-ao-result]')).toBeVisible({ timeout: 60_000 })
-  await expect(panel.locator('[data-ao-result]')).toContainText('padding 2')
+  await expect(panel.locator('[data-ao-result]')).toContainText('padding 0')
 
   await panel.locator('[data-action="show-atlas"]').click()
   const uv = frame.locator('.uv-view-panel')
   await expect(uv).toBeVisible()
   await expect(uv.locator('[data-uv-set]')).toHaveValue('1')
   await expect(uv.locator('[data-uv-status]')).toContainText('Atlas')
-  await expect(uv.locator('[data-uv-status]')).toContainText('padding 2')
+  await expect(uv.locator('[data-uv-status]')).toContainText('padding 0')
 })
 
 test('Draco-compressed mesh renders with vendored decoders', async ({ page }) => {

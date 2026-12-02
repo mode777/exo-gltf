@@ -151,8 +151,11 @@ available while the studio's cap protects the bake from oversized targets.
 Chart padding is a separate control (D-31): xatlas reserves it around every
 chart, so on a mesh with hundreds of charts it sets a floor on the atlas size.
 Measured on `DamagedHelmet.glb` (843 charts), padding 8 packs 644×644 at
-1 texel/unit and 692×696 at 16; padding 2 packs 248×248 and 300×304. The panel
-therefore exposes padding (2–32, default 8) and reports it with utilization.
+1 texel/unit and 692×696 at 16; padding 2 packs 248×248 and 300×304; padding 1
+packs 138×138 and 222×226; padding 0 packs 120×124 and 172×168. The panel
+therefore exposes padding (0–32, default 8) and reports it with utilization.
+Padding is a whole-texel count in xatlas, so 0 and 1 are the tightest options;
+fractional values are not possible.
 
 ## Risks / Trade-offs
 

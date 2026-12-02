@@ -235,6 +235,7 @@ describe('ambient occlusion UI', () => {
 
     const padding = root!.querySelector('[data-ao-padding]') as HTMLSelectElement
     expect(padding.value).toBe('8')
+    expect([...padding.options].map((option) => option.value)).toContain('0')
     padding.value = '4'
     padding.dispatchEvent(new Event('change', { bubbles: true }))
     expect(api.setAoPadding).toHaveBeenCalledWith(4)

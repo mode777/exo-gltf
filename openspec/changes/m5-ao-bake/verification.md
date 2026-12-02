@@ -110,12 +110,22 @@ save.
 ### Padding follow-up (released with `uv-atlas-view`)
 
 The fixed 8-texel chart padding dominated low-density bakes. Measured on
-`DamagedHelmet.glb` (843 charts): padding 8 packs 644×644 at 1 texel/unit and
-692×696 at 16; padding 2 packs 248×248 and 300×304. The AO section now exposes
-**Padding** (2–32, default 8) and reports padding/utilization in the result.
-`atlas-density.test.ts` verifies that lower padding or density shrinks a
-many-chart atlas; the panel tests cover the control and summary. Released as
-plugin `0.7.0` in workflow 46863753414.
+`DamagedHelmet.glb` (843 charts):
+
+| padding | 4 texels/unit | 16 texels/unit |
+|---|---|---|
+| 0 | 120×124 | 172×168 |
+| 1 | 138×138 | 222×226 |
+| 2 | 248×252 | 300×304 |
+| 4 | 380×384 | 432×436 |
+| 8 | 644×644 | 692×696 |
+
+The AO section now exposes **Padding** (0–32, default 8) and reports
+padding/utilization in the result. `atlas-density.test.ts` verifies that lower
+padding or density shrinks a many-chart atlas, including padding 0; the panel
+tests cover the control and summary. xatlas defines padding as whole texels, so
+0 and 1 are the tightest options. Released as plugin `0.7.0`; the 0/1 additions
+follow in `0.7.1`.
 
 ## Not yet verified
 
