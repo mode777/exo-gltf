@@ -91,6 +91,7 @@ describe('panel protocol', () => {
       error: null,
       live: true,
       previewValues: { size: 1.5 },
+      applied: false,
       consent: null,
       sourceText: 'source',
       sourceTruncated: false,

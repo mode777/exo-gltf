@@ -65,6 +65,7 @@ export interface PanelGeneratorState {
   error: GeneratorError | null
   live: boolean
   previewValues: Record<string, TenonScalar> | null
+  applied: boolean
   consent: GeneratorConsent | null
   sourceText: string | null
   sourceTruncated: boolean
@@ -78,6 +79,7 @@ export interface PanelSnapshot {
   documentRevision: number
   path: string
   phase: PanelPhase
+  dirty: boolean
   documentEditable: boolean
   unsupportedExtensions: string[]
   explorer: PanelExplorerSnapshot | null
@@ -104,6 +106,7 @@ export type PanelCommand =
   | { kind: 'generator-reset' }
   | { kind: 'generator-discard' }
   | { kind: 'generator-preview' }
+  | { kind: 'generator-apply' }
   | { kind: 'generator-live'; live: boolean }
   | { kind: 'generator-approve-consent' }
   | { kind: 'generator-cancel-consent' }
@@ -252,6 +255,7 @@ export function toPanelGeneratorState(
     error: state.error ? { ...state.error } : null,
     live: state.live,
     previewValues: state.previewValues ? { ...state.previewValues } : null,
+    applied: state.applied,
     consent: state.consent ? { ...state.consent } : null,
     sourceText: state.sourceText,
     sourceTruncated: state.sourceTruncated,
@@ -287,6 +291,7 @@ export function generatorStateFromPanel(
     error: state.error,
     live: state.live,
     previewValues: state.previewValues,
+    applied: state.applied,
     consent: state.consent,
     sourceText: state.sourceText,
     sourceTruncated: state.sourceTruncated,

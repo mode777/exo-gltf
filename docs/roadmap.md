@@ -16,7 +16,11 @@ M1 open + preview   ->   M2 structure explorer   ->   M3 reference tweaks
                                                         |
                                                         v
                                       M5 ambient-occlusion bake
-                                      (active change 2026-12-01)
+                                      (delivered 2026-12-01/02)
+                                                        |
+                                                        v
+                                      M6 TENON apply
+                                      (active change 2026-12-02)
 ```
 
 ## M1 — Open + 3D preview
@@ -193,6 +197,37 @@ and reopen with `occlusionTexture` on `TEXCOORD_1`, preserved `TEXCOORD_0` and
 embedded resources; the unit/build gates pass; a headless SwiftShader bake
 passes and reports the requested texel density; the deployed shell shows the
 section and saves the result.
+
+## M6 — TENON apply
+
+**Status.** Implemented 2026-12-02; active change `m6-tenon-apply`.
+
+**Goal.** Move a validated generator preview into the open document without
+saving, so the generated mesh can be baked, saved or saved as through the
+normal shell flows.
+
+Scope:
+
+- Add **Apply to document** to the generator panel, enabled only for a
+  current successful preview of a valid payload in an editable document
+  (D-35).
+- Clone the document, copy the generated scene root under the TENON wrapper,
+  replace only its baked children, write `parameters.values`, preserve the
+  rest of the raw payload, prune orphans and unpartition buffers (D-34).
+- Serialize the candidate before swapping it in; failures leave the live
+  document and dirty state untouched.
+- Generalize the bake revision to a document revision used by apply and AO;
+  save captures/confirms a single revision and relink/revert are refused while
+  applied changes are unsaved (D-36).
+- Reload the viewport from the applied document, preserve the open generator
+  panel across the node-index shift, and mark the tab dirty without writing
+  the workspace.
+- `.gltf` saves embed generated/rewritten resources; GLB saves keep them in
+  the binary chunk.
+
+Exit criteria: the targeted e2e apply → dirty → save flow passes on the
+verification server, the full unit/build/e2e gates pass, and the applied mesh
+is the AO bake source.
 
 ## Post-M5 — grounded preview stage
 

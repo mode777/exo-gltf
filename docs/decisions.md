@@ -73,9 +73,10 @@ hosting the Pages site). Display name "glTF Viewer". Publisher
 the GitHub-owner form needs no personal domain.
 
 **Status.** Agreed. Id, name, publisher and version as above; plugin code
-is MIT-licensed. The version is `0.5.0` from the shell side-panel change
-(2026-12-01; the preview stage shipped `0.4.0`, M5 `0.3.0`, M4 `0.2.0` and
-its `0.2.1`/`0.2.2` patches); the id, name and publisher are unchanged, and
+is MIT-licensed. The version is `0.8.0` from the generator-apply change
+(2026-12-02; the UV/atlas view shipped `0.7.1`, the shell side panel
+`0.5.0`, the preview stage `0.4.0`, M5 `0.3.0`, M4 `0.2.0` and its
+`0.2.1`/`0.2.2` patches); the id, name and publisher are unchanged, and
 the permission set is still `workspace:read`, `workspace:write` and
 `events:subscribe`.
 
@@ -242,7 +243,8 @@ rules are the riskiest part. A preview-only slice delivers the visible
 tweaking workflow without risking a non-conformant save, and the follow-up
 can reuse the same last-successful-preview record.
 
-**Status.** Agreed 2026-11-30.
+**Status.** Agreed 2026-11-30. The follow-up Apply slice is delivered by
+`m6-tenon-apply` (D-34 to D-36).
 
 ### D-16 TENON_generator round-trip — raw-payload document extension
 
@@ -311,8 +313,8 @@ layout are unchanged.
 node's three.js children, keeps the baked children until the new output is
 validated, and restores them on discard or reload. Parameter edits and
 preview rebuilds never mark the document dirty or change the saved
-baseline. The panel states that changes are preview-only; Apply/save is the
-follow-up change.
+baseline. The explicit Apply action (D-34/D-35) is the only way previewed
+values enter the document.
 
 **Rationale.** The extension requires the baked subtree to match
 `parameters.values`; writing values without rebuilding would be
@@ -411,13 +413,14 @@ saves before a bake keep their existing external-URI behavior.
 
 ### D-26 Bake dirty/save lifecycle — revision snapshot
 
-**Decision.** A successful apply increments a bake revision. Dirty is
-`bake revision differs from saved revision || relink changes differ from the
+**Decision.** A successful bake increments a document edit revision. Dirty is
+`edit revision differs from saved revision || relink changes differ from the
 saved relinks`. A save captures the revision at request time and confirms only
-that revision, so a bake that lands during an in-flight save leaves the tab
-dirty. Save success updates the baseline and `sourceBytes` from the saved
-bytes. Relink/revert is refused while an unsaved bake exists because those
-flows reparse the source; the notice asks the user to save or reload first.
+that revision, so a bake or generator apply that lands during an in-flight
+save leaves the tab dirty. Save success updates the baseline and `sourceBytes`
+from the saved bytes. Relink/revert is refused while an unsaved document edit
+exists because those flows reparse the source; the notice asks the user to
+save or reload first. D-36 extends the same revision to generator apply.
 
 **Rationale.** Reuses the established relink/dirty contract and prevents a
 background edit from being mistaken for saved state.
@@ -594,6 +597,60 @@ view action preserves the preview-only boundary.
 **Status.** Agreed 2026-12-02 (owner request). Implemented in `uv-atlas-view`;
 released as plugin `0.7.0` and deployed in workflow 46863753414.
 
+### D-34 Generator apply — clone, copy, then swap
+
+**Decision.** Applying a TENON preview parses the validated GLB into a
+temporary `@gltf-transform` document, clones the open document with
+`cloneDocument`, verifies the wrapper still carries the previewed payload,
+copies the generated scene's single root with `copyToDocument`, replaces only
+the wrapper's baked children, writes the applied draft to
+`parameters.values`, prunes orphaned resources and unpartitions the buffers.
+The candidate is serialized to GLB before the editor swaps it in; any failure
+leaves the live document, revisions, dirty state and baseline untouched.
+`@gltf-transform/functions` is added for these helpers. Output with codecs the
+document model cannot decode fails closed with a named error.
+
+**Rationale.** The extension requires the baked subtree and `parameters.values`
+to change together. Mutating the live document risks a half-applied edit when
+the writer or a later step fails; the clone makes the operation atomic.
+
+**Status.** Agreed 2026-12-02 (owner request).
+
+### D-35 Generator apply — only a current, successful preview
+
+**Decision.** The side panel offers **Apply to document** only when the last
+successful preview matches the current draft values, the payload is valid, no
+rebuild is running and the document is editable. Apply never triggers a hidden
+rebuild; users preview first when values changed. The stored values are the
+explicit applied draft (including descriptor defaults), so the payload exactly
+describes the baked mesh. The wrapper keeps its name, transform, extras, node
+identity and unknown payload fields.
+
+**Rationale.** Consent, source hashing, sandbox validation and the applied
+bytes stay tied to one auditable preview. Writing inferred values would leave
+the payload ambiguous about the mesh that was actually generated.
+
+**Status.** Agreed 2026-12-02 (owner request).
+
+### D-36 Generator apply — ordinary unsaved document edit
+
+**Decision.** Apply increments the generic document revision (the former bake
+revision), marks the tab dirty without writing the workspace file, refreshes
+the explorer/inspector/preview and exposes the applied state in the panel.
+Save captures the revision at request time, so an apply during an in-flight
+save keeps the tab dirty; save success establishes the applied document as the
+new baseline. Relink/revert are refused while any document edit (apply or AO
+bake) is unsaved. A `.gltf` save after apply becomes self-contained by
+embedding generated and rewritten buffers/images as data URIs; GLB keeps them
+in the binary chunk. The applied mesh is the AO bake source.
+
+**Rationale.** One dirty/save contract covers reference repairs, AO and
+generator apply. Reparsing for a relink would discard the applied subtree, and
+a `.gltf` with new external sidecars cannot be written by the plugin.
+
+**Status.** Agreed 2026-12-02 (owner request). Implemented in
+`m6-tenon-apply`.
+
 ## Open items
 
 - **`contributes.configuration`** (workspace settings such as lighting or
@@ -603,13 +660,17 @@ released as plugin `0.7.0` and deployed in workflow 46863753414.
   for the document model in M3; affected documents stay read-only. A
   later milestone can add the codec modules without changing the relink
   UX.
-- **TENON Apply/save** — deferred to a follow-up change. It will need
-  `@gltf-transform/functions` (`cloneDocument`, `mergeDocuments`, `prune`,
-  `unpartition`), `.gltf` data-URI embedding for generated buffers/images,
-  and dirty/save/relink integration. M4 deliberately does not add that
-  dependency.
 
 ## Change log
+
+- 2026-12-02 (4) TENON apply: added **Apply to document** to the generator
+  panel. Apply copies the validated generated subtree under the TENON wrapper
+  and writes the applied values into the raw payload on a cloned document,
+  marks the tab dirty without saving, refreshes the preview/explorer and makes
+  the mesh available to AO, Save and Save As. The bake revision became the
+  generic document revision; relink/revert are refused while an applied
+  generator or bake is unsaved. D-34 to D-36 record the decisions;
+  `m6-tenon-apply` carries the spec deltas. Released as plugin `0.8.0`.
 
 - 2026-12-02 (3) Tight AO padding: added 0 and 1 texel options to the chart
   padding select. `lightmap-studio`/xatlas use whole-texel padding, so

@@ -200,6 +200,9 @@ async function createBridge(view: ViewClient): Promise<PanelBridge> {
     previewGenerator() {
       void sendCommand({ kind: 'generator-preview' })
     },
+    applyGenerator() {
+      void sendCommand({ kind: 'generator-apply' })
+    },
     setGeneratorLive(live) {
       void sendCommand({ kind: 'generator-live', live })
     },
@@ -273,6 +276,9 @@ async function createBridge(view: ViewClient): Promise<PanelBridge> {
     },
     preview() {
       void sendCommand({ kind: 'generator-preview' })
+    },
+    apply() {
+      void sendCommand({ kind: 'generator-apply' })
     },
     setLive(live) {
       void sendCommand({ kind: 'generator-live', live })

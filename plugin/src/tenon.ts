@@ -639,6 +639,16 @@ export function presetMatches(
   return Object.entries(preset).every(([key, value]) => draft[key] === value)
 }
 
+/** True when both drafts carry exactly the same keys and values. */
+export function sameParameterValues(
+  left: Readonly<Record<string, TenonScalar>>,
+  right: Readonly<Record<string, TenonScalar>>,
+): boolean {
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
+  for (const key of keys) if (left[key] !== right[key]) return false
+  return true
+}
+
 /** First preset whose keys all match, or null for Custom. */
 export function activePreset(
   payload: TenonPayload,

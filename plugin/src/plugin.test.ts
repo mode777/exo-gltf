@@ -45,7 +45,7 @@ describe('manifest', () => {
     expect(manifest.schemaVersion).toBe(1)
     expect(manifest.id).toBe('io.github.mode777.gltf')
     expect(manifest.name).toBe('glTF Viewer')
-    expect(manifest.version).toBe('0.7.1')
+    expect(manifest.version).toBe('0.8.0')
     expect(manifest.license).toBe('MIT')
     expect(manifest.publisher.name).toBe('Alex Klingenbeck')
     expect(manifest.engines.exo).toBe('>=0.11.0')

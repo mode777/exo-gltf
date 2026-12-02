@@ -132,7 +132,7 @@ test('TENON generator panel previews live, validates and leaves the file untouch
   await expect(panel.locator('[data-param-key="color"] input[type="color"]')).toBeVisible()
   await expect(panel.locator('[data-param-key="wireframe"] input[type="checkbox"]')).toBeVisible()
   await expect(panel.locator('.generator-source')).toContainText('Source & licence')
-  await expect(panel.locator('.generator-note')).toContainText('Preview only')
+  await expect(panel.locator('.generator-note')).toContainText('Preview is temporary')
 
   // First preview is explicitly gated by the consent dialog.
   await panel.getByRole('button', { name: 'Preview', exact: true }).click()
@@ -199,6 +199,43 @@ test('TENON generator panel previews live, validates and leaves the file untouch
 
   await page.locator('.tab-close').first().click()
   await expect(page.locator(iframeSelector)).toHaveCount(0, { timeout: 15_000 })
+})
+
+test('TENON generator apply marks the document dirty and saves the generated mesh', async ({
+  page,
+}) => {
+  const fixture = 'tenon/box-tenon.glb'
+  await bootstrap(page, [fixture])
+  const { editor, panel } = await openGeneratorPanel(page, fixture)
+
+  await panel.getByRole('button', { name: 'Preview', exact: true }).click()
+  await panel
+    .locator('[role="dialog"]')
+    .getByRole('button', { name: 'Run generator' })
+    .click()
+  await expect(panel.locator('.generator-status')).toHaveText('Preview updated', {
+    timeout: 60_000,
+  })
+
+  const apply = panel.locator('[data-action="apply-generator"]')
+  await expect(apply).toBeEnabled()
+  await apply.click()
+  await expect(panel.locator('.generator-status')).toHaveText('Applied — unsaved', {
+    timeout: 60_000,
+  })
+  await expect(panel.locator('.generator-note')).toContainText('Applied to the open document')
+  await expect(page.locator('.tab-close.is-dirty')).toHaveCount(1)
+  await expect(editor.locator('.notice-info')).toContainText('Generator parameters applied')
+
+  // Apply is a document edit, not a save: the workspace file is still unchanged.
+  const before = await page.evaluate((path) => window.__EXO_E2E__.hash(path), `/${fixture}`)
+  // Ctrl+S now writes the applied mesh and values through the normal save path.
+  await page.locator('.tab-title').first().click()
+  await page.keyboard.press('Control+S')
+  await expect(page.locator('.tab-close.is-dirty')).toHaveCount(0, { timeout: 30_000 })
+  const after = await page.evaluate((path) => window.__EXO_E2E__.hash(path), `/${fixture}`)
+  expect(after).not.toBe(before)
+  await expect(panel.locator('.generator-status')).toHaveText('Applied')
 })
 
 test('TENON hash mismatch keeps the baked preview and reports the problem', async ({ page }) => {

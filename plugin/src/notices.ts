@@ -149,13 +149,13 @@ export function noticeForUnsupportedExtensions(names: string[]): Notice {
   }
 }
 
-/** The open file changed while reference edits are unsaved. */
+/** The open file changed while document edits are unsaved. */
 export function noticeForExternalChangeWhileDirty(): Notice {
   return {
     id: 'external-change-dirty',
     level: 'warning',
     title: 'The file changed on disk',
-    detail: 'Your unsaved reference repairs are kept. Reloading would discard them.',
+    detail: 'Your unsaved document edits are kept. Reloading would discard them.',
     action: { id: 'reload', label: 'Reload from disk (discard edits)' },
   }
 }
@@ -218,13 +218,34 @@ export function noticeForAoBakeSkipped(skipped: readonly string[]): Notice {
   }
 }
 
-/** Relinking would reparse the source and lose an unsaved bake. */
-export function noticeForAoBakeRelinkBlocked(): Notice {
+/** Relinking would reparse the source and lose unsaved document edits. */
+export function noticeForUnsavedEditRelinkBlocked(): Notice {
   return {
-    id: 'ao-bake-relink-blocked',
+    id: 'edit-relink-blocked',
     level: 'warning',
     title: 'Save or reload before relinking',
-    detail: 'The unsaved ambient-occlusion bake would be lost because relinking reparses the source file.',
+    detail:
+      'The unsaved generator or ambient-occlusion edit would be lost because relinking reparses the source file.',
+  }
+}
+
+/** A generated mesh was written into the open document but not saved yet. */
+export function noticeForGeneratorApplied(nodeName: string): Notice {
+  return {
+    id: 'generator-applied',
+    level: 'info',
+    title: 'Generator parameters applied',
+    detail: `${nodeName} now uses the generated mesh and values. The document has unsaved changes; save to write the file, or bake AO first.`,
+  }
+}
+
+/** The edited document could not be rebuilt into the viewport. */
+export function noticeForGeneratorPreviewFailure(detail: string): Notice {
+  return {
+    id: 'generator-preview-failed',
+    level: 'warning',
+    title: 'The applied generator could not be shown in the preview',
+    detail: `${detail} The document still has the applied parameters and can be saved.`,
   }
 }
 

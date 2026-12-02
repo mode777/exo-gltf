@@ -82,6 +82,7 @@ function actions(overrides: Partial<GeneratorActions> = {}): GeneratorActions {
     reset: vi.fn(),
     discard: vi.fn(),
     preview: vi.fn(),
+    apply: vi.fn(),
     setLive: vi.fn(),
     approveConsent: vi.fn(),
     cancelConsent: vi.fn(),
@@ -100,6 +101,7 @@ function panelApi(overrides: Partial<PanelActions> = {}): PanelActions {
     resetGenerator: vi.fn(),
     discardGenerator: vi.fn(),
     previewGenerator: vi.fn(),
+    applyGenerator: vi.fn(),
     setGeneratorLive: vi.fn(),
     approveGeneratorConsent: vi.fn(),
     cancelGeneratorConsent: vi.fn(),
@@ -125,6 +127,7 @@ function snapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
     documentRevision: 1,
     path: '/models/Box.gltf',
     phase: 'ready',
+    dirty: false,
     documentEditable: true,
     unsupportedExtensions: [],
     explorer: { groups: [], isEmpty: true },
@@ -150,8 +153,8 @@ function snapshot(overrides: Partial<PanelSnapshot> = {}): PanelSnapshot {
 
 let root: HTMLElement | null = null
 
-function mount(): void {
-  panel.value = snapshot()
+function mount(overrides: Partial<PanelSnapshot> = {}): void {
+  panel.value = snapshot(overrides)
   panelAvailable.value = true
   document.body.innerHTML = '<div id="panel"></div>'
   root = document.getElementById('panel')
@@ -186,7 +189,8 @@ describe('generator panel', () => {
     expect(root!.querySelector('[data-param-key="wireframe"] input[type="checkbox"]')).not.toBeNull()
     expect(root!.textContent).toContain('tall')
     expect(root!.textContent).toContain('a'.repeat(64))
-    expect(root!.textContent).toContain('Preview only')
+    expect(root!.textContent).toContain('Preview is temporary')
+    expect(root!.querySelector('[data-action="apply-generator"]')).not.toBeNull()
   })
 
   it('edits a range value and applies a preset through the actions', () => {
@@ -205,6 +209,41 @@ describe('generator panel', () => {
     const preset = [...root!.querySelectorAll('button')].find((button) => button.textContent === 'tall')
     preset!.click()
     expect(api.applyPreset).toHaveBeenCalledWith('tall')
+  })
+
+  it('enables apply only for a current preview and calls the action', async () => {
+    const generatorInstance = instance()
+    const api = actions()
+    const state = initialGeneratorState(generatorInstance)
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState({ ...state, previewValues: { ...state.draft } })
+    setGeneratorActions(api)
+    mount()
+
+    const apply = root!.querySelector('[data-action="apply-generator"]') as HTMLButtonElement
+    expect(apply.disabled).toBe(false)
+    apply.click()
+    expect(api.apply).toHaveBeenCalledTimes(1)
+
+    setGeneratorState({ ...state, previewValues: { ...state.draft, size: 1.5 } })
+    await new Promise((resolve) => setTimeout(resolve, 0))
+    expect(
+      (root!.querySelector('[data-action="apply-generator"]') as HTMLButtonElement).disabled,
+    ).toBe(true)
+  })
+
+  it('shows unsaved applied state until the shell tab is clean', () => {
+    const generatorInstance = instance()
+    const state = initialGeneratorState(generatorInstance, true)
+    setGeneratorCatalog([generatorInstance])
+    setGeneratorState(state)
+    setGeneratorActions(actions())
+    mount({ dirty: true })
+
+    expect(root!.querySelector('.generator-status')?.textContent).toBe('Applied — unsaved')
+    expect(root!.querySelector('.generator-note')?.textContent).toContain(
+      'Applied to the open document',
+    )
   })
 
   it('marks an invalid value and disables preview', () => {

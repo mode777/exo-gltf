@@ -41,10 +41,12 @@ import {
 } from './stage'
 import {
   bumpDocumentRevision,
+  documentDirtyState,
   documentPath,
   documentRevision,
   explorer,
   repair,
+  setDocumentDirty,
   setDocumentPath,
   setExplorer,
   setRepair,
@@ -66,17 +68,19 @@ import { collectGenerators, type GeneratorInstanceView } from './generators'
 import {
   noticeForAoBakeCancelled,
   noticeForAoBakeFailure,
-  noticeForAoBakeRelinkBlocked,
   noticeForAoBakeSkipped,
   noticeForAoPreviewFailure,
   noticeForDeletion,
   noticeForExternalChangeWhileDirty,
+  noticeForGeneratorApplied,
+  noticeForGeneratorPreviewFailure,
   noticeForInvalidDocument,
   noticeForMissingReferences,
   noticeForReadError,
   noticeForRelinkFailure,
   noticeForSerializationFailure,
   noticeForStructureUnavailable,
+  noticeForUnsavedEditRelinkBlocked,
   noticeForUnsupportedExtensions,
 } from './notices'
 import { disposeObjectResources } from './node-overrides'
@@ -95,12 +99,12 @@ import {
   type PrefetchResult,
 } from './resources'
 import {
-  bakeDirty,
-  captureBakeRevision,
-  confirmBakeSave,
-  createBakeRevisions,
-  markBaked,
-  resetBakeRevisions,
+  captureDocumentRevision,
+  confirmDocumentSave,
+  createDocumentRevisions,
+  documentDirty,
+  markDocumentEdited,
+  resetDocumentRevisions,
 } from './revisions'
 import { SaveQueue } from './save-queue'
 import {
@@ -112,7 +116,8 @@ import {
   type DocumentFormat,
   type SaveContent,
 } from './serialization'
-import { applyPreset, buildGeneratorInput, draftFromPayload, resetDraft, validateDraft, type TenonScalar } from './tenon'
+import { applyPreset, buildGeneratorInput, draftFromPayload, resetDraft, sameParameterValues, validateDraft, type TenonScalar } from './tenon'
+import { applyTenonOutput, TenonApplyError } from './tenon-apply'
 import { inspectTenonGlb, parseTenonPreview } from './tenon-output'
 import { runTenonGenerator } from './tenon-sandbox'
 import { clearTenonSourceCache, loadTenonSource } from './tenon-source'
@@ -184,6 +189,7 @@ async function main(): Promise<void> {
   let generatorApproved = new Set<string>()
   let generatorTimer: ReturnType<typeof setTimeout> | null = null
   let generatorRunning = false
+  let generatorApplying = false
   let generatorQueued = false
   let generatorRevision = 0
   let generatorPreview: {
@@ -191,12 +197,12 @@ async function main(): Promise<void> {
     values: Record<string, TenonScalar>
     glb: ArrayBuffer
   } | null = null
-  const revisions = createBakeRevisions()
+  const revisions = createDocumentRevisions()
   let documentEmbedded = false
   let aoRunning = false
   let aoAbort: AbortController | null = null
   let saveInFlight = false
-  let lastSaveBakeRevision: number | null = null
+  let lastSaveDocumentRevision: number | null = null
 
   const saveQueue = new SaveQueue(() => serializeCurrent())
 
@@ -209,6 +215,7 @@ async function main(): Promise<void> {
       documentRevision: documentRevision.value,
       path: documentPath.value,
       phase: ui.value.phase,
+      dirty: documentDirtyState.value,
       documentEditable: documentEditable.value,
       unsupportedExtensions: [...unsupportedExtensions.value],
       explorer: model
@@ -510,6 +517,21 @@ async function main(): Promise<void> {
     }
   }
 
+  function applyErrorTitle(code: string): string {
+    switch (code) {
+      case 'invalid-values':
+        return 'The preview values are not valid'
+      case 'invalid-output':
+      case 'root-count':
+        return 'The generated mesh cannot be applied'
+      case 'not-a-generator':
+      case 'changed':
+        return 'The generator changed before it could be applied'
+      default:
+        return 'The generated mesh could not be applied'
+    }
+  }
+
   function setGeneratorError(instance: GeneratorInstanceView, code: string, title: string, detail: string): void {
     updateGeneratorState({
       phase: 'error',
@@ -646,6 +668,122 @@ async function main(): Promise<void> {
     }
   }
 
+  async function applyGeneratorPreview(): Promise<void> {
+    const state = generator.value
+    if (disposed || !state || generatorApplying) return
+    const instance = state.instance
+    const payload = instance.payload
+    const preview = generatorPreview
+    if (!documentModel || !payload || instance.status !== 'valid') return
+    if (pending !== null || aoRunning) {
+      updateGeneratorState({
+        phase: 'error',
+        error: {
+          code: 'busy',
+          title: 'Wait for the current edit to finish',
+          detail: 'A read, relink or ambient-occlusion bake is still running. Apply again when it finishes.',
+        },
+      })
+      return
+    }
+    if (!documentEditable.value) {
+      setGeneratorError(
+        instance,
+        'read-only',
+        applyErrorTitle('read-only'),
+        'The document uses extensions that cannot be saved.',
+      )
+      return
+    }
+    if (
+      !preview ||
+      preview.nodeIndex !== instance.nodeIndex ||
+      !sameParameterValues(preview.values, state.draft)
+    ) {
+      updateGeneratorState({
+        phase: 'error',
+        error: {
+          code: 'preview-stale',
+          title: 'Preview the current values first',
+          detail: 'Apply uses the last successful preview. Rebuild it for the current values, then apply.',
+        },
+      })
+      return
+    }
+
+    generatorApplying = true
+    invalidateGenerator()
+    updateGeneratorState({ phase: 'applying', error: null, consent: null })
+    try {
+      const outcome = await applyTenonOutput({
+        document: documentModel,
+        nodeIndex: instance.nodeIndex,
+        payload,
+        values: preview.values,
+        glb: preview.glb.slice(0),
+      })
+      // Serialize the candidate before committing it, so a write failure
+      // leaves the open document and its dirty state untouched.
+      const content = await serializeDocument(outcome.document, {
+        format: 'glb',
+        unsupportedExtensions: unsupported,
+      })
+      if (!('bytes' in content)) throw new Error('The applied document did not serialize as a GLB.')
+      if (disposed) return
+
+      clearGeneratorPreview(false)
+      documentModel = outcome.document
+      documentEmbedded = true
+      markDocumentEdited(revisions)
+
+      const generators = collectGenerators(documentModel)
+      const nextInstance = generators.find((entry) => entry.nodeIndex === outcome.nodeIndex) ?? null
+      setGeneratorCatalog(generators)
+      setRepair(buildRepairModel(documentModel, resources?.probes ?? [], relinks))
+      setExplorer(buildExplorerModel(documentModel, currentProbes(), generators))
+      bumpDocumentRevision()
+      updateAoAvailability()
+      if (stageView.value === 'uv') syncUvView(true)
+      updateNotices()
+      syncDirty()
+      clearNotice(`generator-error:${instance.nodeIndex}`)
+      pushNotice(noticeForGeneratorApplied(instance.nodeName))
+
+      if (nextInstance) {
+        setGeneratorState({
+          ...state,
+          instance: nextInstance,
+          draft: nextInstance.payload ? draftFromPayload(nextInstance.payload) : {},
+          phase: 'idle',
+          previewValues: null,
+          applied: true,
+          error: null,
+          consent: null,
+        })
+      } else {
+        setGeneratorState(null)
+      }
+
+      try {
+        await ensureViewport().load(content.bytes, new Map())
+        setPhase('ready')
+        clearNotice('generator-preview-failed')
+      } catch (error) {
+        pushNotice(noticeForGeneratorPreviewFailure(errorMessage(error)))
+      }
+    } catch (error) {
+      if (!disposed) {
+        const code = error instanceof TenonApplyError ? error.code : errorCode(error)
+        setGeneratorError(instance, code, applyErrorTitle(code), errorMessage(error))
+      }
+    } finally {
+      generatorApplying = false
+      if (!disposed && generator.value?.phase === 'applying') {
+        updateGeneratorState({ phase: 'idle' })
+      }
+    }
+  }
+
   function generatorActions(): GeneratorActions {
     return {
       open(instance) {
@@ -701,6 +839,9 @@ async function main(): Promise<void> {
       },
       preview() {
         void runGeneratorPreview()
+      },
+      apply() {
+        void applyGeneratorPreview()
       },
       setLive(live) {
         const state = generator.value
@@ -789,6 +930,9 @@ async function main(): Promise<void> {
         return
       case 'generator-preview':
         generatorCommandActions?.preview()
+        return
+      case 'generator-apply':
+        generatorCommandActions?.apply()
         return
       case 'generator-live':
         generatorCommandActions?.setLive(command.live)
@@ -943,10 +1087,11 @@ async function main(): Promise<void> {
 
   function syncDirty(): void {
     const next =
-      bakeDirty(revisions) ||
+      documentDirty(revisions) ||
       !relinkStatesEqual(relinkState(relinks), savedRelinks)
     if (next !== dirty) {
       dirty = next
+      setDocumentDirty(dirty)
       if (!disposed) editor.setDirty(dirty)
     }
     if (dirty) saveQueue.markEdited()
@@ -1023,6 +1168,10 @@ async function main(): Promise<void> {
       pushNotice(noticeForAoBakeFailure('Wait for the current save or read to finish, then bake again.'))
       return
     }
+    if (generatorApplying) {
+      pushNotice(noticeForAoBakeFailure('Wait for the generator apply to finish, then bake again.'))
+      return
+    }
     if (!documentEditable.value) {
       pushNotice(noticeForAoBakeFailure('The document is read-only.'))
       return
@@ -1072,7 +1221,7 @@ async function main(): Promise<void> {
       const png = encodeGrayscalePng(pixels, result.width, result.height)
       const outcome = applyAoBakeResult(model, plan, result, png)
 
-      markBaked(revisions)
+      markDocumentEdited(revisions)
       documentEmbedded = true
       const generators = collectGenerators(model)
       setGeneratorCatalog(generators)
@@ -1130,7 +1279,7 @@ async function main(): Promise<void> {
     aoAbort = null
     aoRunning = false
     resetAo()
-    resetBakeRevisions(revisions)
+    resetDocumentRevisions(revisions)
     documentEmbedded = false
     generatorApproved.clear()
     clearTenonSourceCache()
@@ -1180,6 +1329,8 @@ async function main(): Promise<void> {
         notice.id.startsWith('relink-failed:') ||
         notice.id.startsWith('read-error:') ||
         notice.id.startsWith('generator-error:') ||
+        notice.id === 'generator-applied' ||
+        notice.id === 'generator-preview-failed' ||
         notice.id.startsWith('ao-bake') ||
         notice.id === 'ao-preview-failed' ||
         notice.id === 'save-failed' ||
@@ -1202,7 +1353,7 @@ async function main(): Promise<void> {
     generatorApproved.clear()
     setGeneratorState(null)
     resetAo()
-    resetBakeRevisions(revisions)
+    resetDocumentRevisions(revisions)
     documentModel = plan.document
     relinks = plan.relinks
     const generators = collectGenerators(plan.document)
@@ -1217,9 +1368,9 @@ async function main(): Promise<void> {
     void loadPreview()
   }
 
-  function bakeBlocksRelink(): boolean {
-    if (!bakeDirty(revisions)) return false
-    pushNotice(noticeForAoBakeRelinkBlocked())
+  function editBlocksRelink(): boolean {
+    if (!documentDirty(revisions)) return false
+    pushNotice(noticeForUnsavedEditRelinkBlocked())
     return true
   }
 
@@ -1254,7 +1405,10 @@ async function main(): Promise<void> {
     if (disposed || pending !== null || !documentModel) {
       throw panelCommandError('busy', 'The document is not ready or another read is in flight.')
     }
-    if (bakeBlocksRelink()) {
+    if (generatorApplying) {
+      throw panelCommandError('busy', 'Wait for the generator apply to finish before changing references.')
+    }
+    if (editBlocksRelink()) {
       throw panelCommandError('busy', 'Save or reload before changing references.')
     }
     const running = (async () => {
@@ -1277,7 +1431,10 @@ async function main(): Promise<void> {
     if (disposed || pending !== null || !documentModel) {
       throw panelCommandError('busy', 'The document is not ready or another read is in flight.')
     }
-    if (bakeBlocksRelink()) {
+    if (generatorApplying) {
+      throw panelCommandError('busy', 'Wait for the generator apply to finish before changing references.')
+    }
+    if (editBlocksRelink()) {
       throw panelCommandError('busy', 'Save or reload before changing references.')
     }
     const running = (async () => {
@@ -1353,14 +1510,14 @@ async function main(): Promise<void> {
       // Capture the edit state before serialization starts; if another edit
       // commits while the save is in flight, the tab must stay dirty.
       const requestRelinks = relinkState(relinks)
-      const requestBakeRevision = captureBakeRevision(revisions)
+      const requestDocumentRevision = captureDocumentRevision(revisions)
       const started = performance.now()
       const content = await saveQueue.save(dirty, () => baselineContent!)
       console.debug('EXO_GLTF_SAVE_MS', Math.round(performance.now() - started))
       // The SDK transfers the buffer; keep an independent copy as the baseline.
       lastSaveContent = copySaveContent(content)
       lastSaveRelinks = requestRelinks
-      lastSaveBakeRevision = requestBakeRevision
+      lastSaveDocumentRevision = requestDocumentRevision
       return content
     } catch (error) {
       pushNotice(noticeForSerializationFailure(errorMessage(error)))
@@ -1380,19 +1537,20 @@ async function main(): Promise<void> {
         sourceBytes = copy
       }
       if (lastSaveRelinks) savedRelinks = lastSaveRelinks
-      if (lastSaveBakeRevision !== null) confirmBakeSave(revisions, lastSaveBakeRevision)
+      if (lastSaveDocumentRevision !== null) confirmDocumentSave(revisions, lastSaveDocumentRevision)
       lastSaveContent = null
       lastSaveRelinks = null
-      lastSaveBakeRevision = null
+      lastSaveDocumentRevision = null
       clearNotice('save-failed')
       clearNotice('serialization-failed')
       clearNotice('external-change-dirty')
+      clearNotice('generator-applied')
       syncDirty()
       return
     }
     lastSaveContent = null
     lastSaveRelinks = null
-    lastSaveBakeRevision = null
+    lastSaveDocumentRevision = null
     pushNotice({
       id: 'save-failed',
       level: 'error',

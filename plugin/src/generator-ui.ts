@@ -4,7 +4,7 @@ import { signal } from '@preact/signals'
 import type { GeneratorInstanceView } from './generators'
 import { draftFromPayload, type TenonScalar } from './tenon'
 
-export type GeneratorPhase = 'idle' | 'consent' | 'fetching' | 'running' | 'ready' | 'error'
+export type GeneratorPhase = 'idle' | 'consent' | 'fetching' | 'running' | 'applying' | 'ready' | 'error'
 
 export interface GeneratorError {
   code: string
@@ -31,6 +31,8 @@ export interface GeneratorUiState {
   live: boolean
   /** Values of the last successful preview, if any. */
   previewValues: Record<string, TenonScalar> | null
+  /** True once these values and the generated mesh were written to the document. */
+  applied: boolean
   consent: GeneratorConsent | null
   /** Loaded source text, capped for display; null until a source is read. */
   sourceText: string | null
@@ -45,6 +47,7 @@ export interface GeneratorActions {
   reset(): void
   discard(): void
   preview(): void
+  apply(): void
   setLive(live: boolean): void
   approveConsent(): void
   cancelConsent(): void
@@ -58,7 +61,7 @@ export const generator = signal<GeneratorUiState | null>(null)
 
 export const generatorActions: { current: GeneratorActions | null } = { current: null }
 
-export function initialGeneratorState(instance: GeneratorInstanceView): GeneratorUiState {
+export function initialGeneratorState(instance: GeneratorInstanceView, applied = false): GeneratorUiState {
   return {
     instance,
     draft: instance.payload ? draftFromPayload(instance.payload) : {},
@@ -66,6 +69,7 @@ export function initialGeneratorState(instance: GeneratorInstanceView): Generato
     error: null,
     live: true,
     previewValues: null,
+    applied,
     consent: null,
     sourceText: null,
     sourceTruncated: false,

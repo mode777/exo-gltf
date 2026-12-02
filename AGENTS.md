@@ -43,11 +43,10 @@ milestone plan lives in [`docs/roadmap.md`](docs/roadmap.md); work is
 managed as OpenSpec changes under `openspec/changes/`. M1–M4 are archived
 and delivered. M4 (`2026-11-30-m4-tenon-generator`) adds
 `TENON_generator` round-trip, the full-height parameter panel and a
-sandboxed, hash-verified preview rebuild; it is preview-only and
-deliberately does not write parameter changes to the file. D-15 to D-19
-record the staged scope, the raw-payload extension, the isolated three.js
-`0.180.0` runtime, the panel UX and the preview-only boundary. Apply/save
-is the follow-up change.
+sandboxed, hash-verified preview rebuild. D-15 to D-19 record the staged
+scope, the raw-payload extension, the isolated three.js `0.180.0` runtime,
+the panel UX and the preview-only boundary. Apply/save is the follow-up
+change below.
 
 M5 (`m5-ao-bake`, active 2026-12-01) adds ambient-occlusion baking with
 `lightmap-studio`, fixed `TEXCOORD_1` output, xref-safe write-back and
@@ -79,6 +78,15 @@ vendored SDK is refreshed unmodified to `1.11.0`, the engine floor is
 `>=0.11.0`, and permissions/consent are unchanged. Unit/build and the full
 e2e suite pass; deployed as plugin `0.5.0` in workflow 46749827903. Only
 the archive remains.
+
+M6 (`m6-tenon-apply`, active 2026-12-02) moves a current generator preview
+into the open document. **Apply to document** clones the parsed document,
+copies the generated scene root under the TENON wrapper, replaces only the
+baked children, writes `parameters.values`, preserves unknown payload fields
+and marks the tab dirty without saving. The applied mesh is then available to
+the AO bake, Save and Save As; `.gltf` saves embed generated resources. D-34
+to D-36 record the atomic apply, the current-preview rule and the generic
+document revision. The plugin version is `0.8.0`.
 
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting

@@ -7,12 +7,14 @@ import {
   type GeneratorConsent,
   type GeneratorUiState,
 } from './generator-ui'
+import { panel } from './panel-state'
 import {
   activePreset,
   controlFor,
   displayTitle,
   effectiveParameters,
   normalizeNumber,
+  sameParameterValues,
   stepFor,
   validateDraft,
   type TenonIssue,
@@ -31,20 +33,15 @@ function statusLabel(state: GeneratorUiState, canPreview: boolean): string {
   if (state.phase === 'consent') return 'Consent required'
   if (state.phase === 'fetching') return 'Fetching source'
   if (state.phase === 'running') return 'Rebuilding'
+  if (state.phase === 'applying') return 'Applying'
   if (state.phase === 'error') return 'Failed'
   if (state.previewValues) {
-    return sameValues(state.previewValues, state.draft) ? 'Preview updated' : 'Preview stale'
+    return sameParameterValues(state.previewValues, state.draft)
+      ? 'Preview updated'
+      : 'Preview stale'
   }
+  if (state.applied) return panel.value?.dirty ? 'Applied — unsaved' : 'Applied'
   return canPreview ? 'Baked' : 'Read-only'
-}
-
-function sameValues(
-  left: Readonly<Record<string, TenonScalar>>,
-  right: Readonly<Record<string, TenonScalar>>,
-): boolean {
-  const keys = new Set([...Object.keys(left), ...Object.keys(right)])
-  for (const key of keys) if (left[key] !== right[key]) return false
-  return true
 }
 
 function subtitle(state: GeneratorUiState): string {
@@ -64,7 +61,15 @@ export function GeneratorPanel() {
   const issues = payload ? validateDraft(payload, state.draft) : []
   const canEdit = payload !== null && instance.status !== 'invalid'
   const canPreview = instance.status === 'valid' && issues.length === 0
-  const busy = state.phase === 'fetching' || state.phase === 'running'
+  const busy =
+    state.phase === 'fetching' || state.phase === 'running' || state.phase === 'applying'
+  const previewCurrent =
+    state.previewValues !== null && sameParameterValues(state.previewValues, state.draft)
+  const canApply =
+    canPreview &&
+    previewCurrent &&
+    panel.value?.documentEditable === true &&
+    !busy
   const active = payload ? activePreset(payload, state.draft) : null
   const presets = payload?.parameters.presets ?? {}
   const presetNames = Object.keys(presets)
@@ -205,8 +210,26 @@ export function GeneratorPanel() {
             Discard
           </button>
         </div>
+        <div class="generator-actions">
+          <button
+            type="button"
+            class="generator-primary"
+            data-action="apply-generator"
+            disabled={!canApply}
+            title={
+              previewCurrent
+                ? 'Write the generated mesh and values into the open document'
+                : 'Rebuild the preview for the current values first'
+            }
+            onClick={() => actions?.apply()}
+          >
+            Apply to document
+          </button>
+        </div>
         <p class="generator-note">
-          Preview only — the file is unchanged. Apply and save are a follow-up change.
+          {state.applied
+            ? 'Applied to the open document. Save to write the file; until then the tab stays dirty and the applied mesh is available to the AO bake.'
+            : 'Preview is temporary. Apply writes the generated mesh and values into the open document without saving; the tab then stays dirty until you save.'}
         </p>
       </footer>
 

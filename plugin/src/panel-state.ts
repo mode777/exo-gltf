@@ -42,6 +42,7 @@ export interface PanelActions {
   resetGenerator(): void
   discardGenerator(): void
   previewGenerator(): void
+  applyGenerator(): void
   setGeneratorLive(live: boolean): void
   approveGeneratorConsent(): void
   cancelGeneratorConsent(): void
