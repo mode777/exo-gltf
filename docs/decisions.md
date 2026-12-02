@@ -677,7 +677,8 @@ with the bake transforms. The old zero-radiance emitter workaround is
 undocumented and deprecated by the studio.
 
 **Status.** Agreed 2026-12-02 (owner request). Implemented in
-`ao-ground-plane`; deployment pending.
+`ao-ground-plane` and deployed as plugin `0.9.0` in workflow 46901489682 after
+unit/build, the headless grounded-vs-plain bake and the full e2e suite passed.
 
 ## Open items
 
@@ -697,7 +698,7 @@ undocumented and deprecated by the studio.
   it occludes sky without entering the document, atlas, counts or save. The
   result summary marks grounded bakes; the headless smoke compares grounded and
   plain means. D-37 records the decision; `ao-ground-plane` carries the spec
-  delta.
+  delta. Released as plugin `0.9.0` and deployed in workflow 46901489682.
 
 - 2026-12-02 (4) TENON apply: added **Apply to document** to the generator
   panel. Apply copies the validated generated subtree under the TENON wrapper

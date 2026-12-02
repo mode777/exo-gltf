@@ -307,7 +307,9 @@ gates pass, and the deployed shell passes the UV-view e2e check.
 
 ## Post-M5 — bake-only AO ground plane
 
-**Status.** In progress on 2026-12-02; proposed in `ao-ground-plane`.
+**Status.** Delivered and deployed as plugin `0.9.0` on 2026-12-02 (workflow
+46901489682), after unit/build, the headless grounded-vs-plain bake and the
+full e2e suite passed. Only the archive remains.
 
 **Goal.** Let users bake the contact darkening of the preview ground plane
 without adding that plane to the asset.

@@ -96,8 +96,9 @@ Post-M6 (`ao-ground-plane`, active 2026-12-02) adds an off-by-default AO
 bounds and passes it as `lightmap-studio@0.4.0` `BakeInput.occluders`; the quad
 never enters the document, atlas, counts or save. D-37 records the decision,
 the result summary marks grounded bakes, and the headless smoke compares
-grounded and plain means. Status: implemented; verification and deployment
-pending.
+grounded and plain means. Released as plugin `0.9.0` in workflow 46901489682
+after unit/build, local e2e and deployed-shell e2e passed. Only the archive
+remains.
 
 For anything the register does not already cover, the rule stands: do not
 treat any technology, library, architecture, layout, tooling or hosting

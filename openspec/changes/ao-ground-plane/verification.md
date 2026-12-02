@@ -80,4 +80,9 @@ no `AO ground plane` entry.
 
 ## Deployment
 
-Pending.
+Published as plugin `0.9.0` in workflow
+[46901489682](https://github.com/mode777/exo-gltf/actions/runs/46901489682).
+All four jobs passed: `build`, `e2e-local`, `deploy` and `e2e-deployed`. The
+deployed manifest at
+`https://mode777.github.io/exo-gltf/exo-manifest.json` reports `0.9.0`, and
+the deployed-shell e2e exercised the ground-plane bake and save checks.

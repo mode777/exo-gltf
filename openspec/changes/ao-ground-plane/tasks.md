@@ -29,8 +29,8 @@
 - [x] 5.1 Extend `plugin/smoke/ao-smoke.ts` with a floating-surface scene baked twice with identical settings: once without occluders and once with `plan.groundOccluder`. Assert the grounded bake has a lower mean, identical atlas metadata/dimensions and identical lit-object counts, and that the saved file has no ground geometry.
 - [x] 5.2 Run the smoke page in headless Chrome with WebGL2 and `EXT_color_buffer_float`; record the pass/fail JSON in the change verification notes.
 - [x] 5.3 Extend the AO e2e to enable Ground plane for one bake and assert the result marker and unchanged save behavior. Run the targeted e2e and then the full suite.
-- [ ] 5.4 Update `docs/decisions.md` with D-37, `docs/roadmap.md` with the post-M5 entry and `AGENTS.md` status text. Keep the decision record consistent with the implemented default, placement rule and one-bounce caveat.
-- [ ] 5.5 Run the full gate (`npm run build`, `npm test`, e2e) and deploy through the Pages workflow; verify the deployed manifest and a grounded bake.
+- [x] 5.4 Update `docs/decisions.md` with D-37, `docs/roadmap.md` with the post-M5 entry and `AGENTS.md` status text. Keep the decision record consistent with the implemented default, placement rule and one-bounce caveat.
+- [x] 5.5 Run the full gate (`npm run build`, `npm test`, e2e) and deploy through the Pages workflow; verify the deployed manifest and a grounded bake. Released as plugin `0.9.0` in workflow 46901489682; build, local e2e, deploy and deployed e2e all passed.
 
 ## Workflow follow-up
 
