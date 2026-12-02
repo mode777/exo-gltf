@@ -114,7 +114,8 @@ The fixed 8-texel chart padding dominated low-density bakes. Measured on
 692×696 at 16; padding 2 packs 248×248 and 300×304. The AO section now exposes
 **Padding** (2–32, default 8) and reports padding/utilization in the result.
 `atlas-density.test.ts` verifies that lower padding or density shrinks a
-many-chart atlas; the panel tests cover the control and summary.
+many-chart atlas; the panel tests cover the control and summary. Released as
+plugin `0.7.0` in workflow 46863753414.
 
 ## Not yet verified
 

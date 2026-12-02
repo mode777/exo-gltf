@@ -23,7 +23,7 @@
 - [x] 4.1 Run typecheck, the full unit suite and the production build.
 - [x] 4.2 Add and run a deployed-shell e2e check that switches a real GLB to the UV view, asserts UV stats and switches back.
 - [x] 4.3 Record D-31/D-32/D-33, update the M5 padding requirement/design/tasks, `plugin/README.md`, `docs/roadmap.md` and `AGENTS.md`.
-- [ ] 4.4 Release the change, verify the deployed panel/editor assets and record the workflow.
+- [x] 4.4 Release the change, verify the deployed panel/editor assets and record the workflow.
 
 ## Workflow follow-up
 

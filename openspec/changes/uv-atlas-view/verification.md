@@ -80,6 +80,22 @@ Running 2 tests using 1 worker
   2 passed (31.5s)
 ```
 
+## Release
+
+- Plugin version bumped to `0.7.0` in `plugin/package.json`, the public
+  manifest, the lockfile and `plugin.test.ts`.
+- Commit `16320a4` pushed to `main`; workflow
+  [46863753414](https://github.com/mode777/exo-gltf/actions/runs/46863753414)
+  completed successfully:
+  - build: 35 files / 248 tests and production build — pass
+  - e2e-local: full suite against the local build — pass, including the two
+    new UV/atlas tests
+  - deploy: GitHub Pages — pass
+  - e2e-deployed: full suite against the deployed build — pass
+- `https://mode777.github.io/exo-gltf/exo-manifest.json` reports `0.7.0`;
+  the deployed panel bundle contains **Padding** and **View atlas**, the
+  editor bundle contains `uv-view-panel`, and both pages return HTTP 200.
+
 ## Not yet verified
 
-- The deployed build after release.
+- Archive and main-spec sync, which remain the follow-up after review.

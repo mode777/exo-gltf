@@ -244,7 +244,9 @@ glTF tabs switch correctly; the full unit/build/e2e gates pass.
 
 ## Post-M5 — UV/atlas view and AO padding
 
-**Status.** Implemented and verified; release pending.
+**Status.** Delivered and deployed as plugin `0.7.0` on 2026-12-02 (workflow
+46863753414), after unit/build and targeted UV/atlas e2e verification against
+the deployed shell.
 
 **Goal.** Make atlas packing and UV layouts inspectable, and make the
 density/padding trade-off controllable.

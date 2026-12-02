@@ -546,7 +546,8 @@ padding makes the trade-off explicit while keeping the safer default for AO
 dilation.
 
 **Status.** Agreed 2026-12-02 (owner request), together with D-32/D-33.
-Implemented in `uv-atlas-view`; pending release.
+Implemented in `uv-atlas-view`; released as plugin `0.7.0` and deployed in
+workflow 46863753414.
 
 ### D-32 UV view — canvas 2D over the document model
 
@@ -568,7 +569,8 @@ duplicated seam vertices for the baked `TEXCOORD_1` and approximates authored
 seams for other sets.
 
 **Status.** Agreed 2026-12-02 (owner request). Implemented in `uv-atlas-view`;
-preview-only, no manifest, permission, document or save change. Pending release.
+preview-only, no manifest, permission, document or save change. Released as
+plugin `0.7.0` and deployed in workflow 46863753414.
 
 ### D-33 AO atlas entry point — View atlas
 
@@ -584,7 +586,7 @@ entry point avoids hunting for the texture and UV set by hand. Keeping it a
 view action preserves the preview-only boundary.
 
 **Status.** Agreed 2026-12-02 (owner request). Implemented in `uv-atlas-view`;
-pending release.
+released as plugin `0.7.0` and deployed in workflow 46863753414.
 
 ## Open items
 
@@ -608,7 +610,8 @@ pending release.
   zoom/pan and statistics; added AO **View atlas**; exposed AO chart padding
   (2–32, default 8) and atlas utilization. D-31 to D-33 record the decisions;
   `uv-atlas-view` carries the new capability and the M5 change carries the
-  padding requirement. Preview-only; no manifest or save change.
+  padding requirement. Preview-only; no manifest or save change. Released as
+  plugin `0.7.0` and deployed in workflow 46863753414.
 
 - 2026-12-02 AO atlas density: upgraded `lightmap-studio` to `0.3.0` and
   replaced the fixed 512/1024 atlas with `atlas.texelsPerUnit`, exposed as a
